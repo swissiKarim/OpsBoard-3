@@ -21,3 +21,4 @@ target/
 .gradle/
 *.class
 opsboard.db
+.deps/
