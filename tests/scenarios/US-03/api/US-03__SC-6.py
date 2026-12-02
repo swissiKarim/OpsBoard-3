@@ -31,11 +31,11 @@ def get(path):
 
 # Create a few services to ensure there's data
 for i in range(3):
-    post("/api/services", {"name": f"SC6-Service-{i}", "description": "sc6 test", "team": "ops"})
+    post("/api/services/", {"name": f"SC6-Service-{i}", "description": "sc6 test", "team": "ops"})
 
 # Query with page, search and status parameters
 params = urllib.parse.urlencode({"page": 1, "search": "SC6", "status": "operational"})
-status, body = get(f"/api/services?{params}")
+status, body = get(f"/api/services/?{params}")
 
 items_list = body.get("items", [])
 count = len(items_list)

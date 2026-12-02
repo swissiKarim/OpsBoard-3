@@ -32,7 +32,7 @@ def put(path, data):
 
 
 # Create a service first
-_, svc = post("/api/services", {"name": "OriginalName", "description": "orig", "team": "original"})
+_, svc = post("/api/services/", {"name": "OriginalName", "description": "orig", "team": "original"})
 svc_id = svc["id"]
 
 # Update via PUT
