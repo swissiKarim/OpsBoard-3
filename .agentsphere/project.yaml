@@ -1,6 +1,6 @@
 schemaVersion: 4
-rationale: FastAPI/SQLite OpsBoard skeleton — install deps then lint+test, uvicorn
-  web service for api scenario SC-1
+rationale: FastAPI/SQLite OpsBoard skeleton — uvicorn web service for api scenario
+  SC-1; conftest.py installs deps before pytest runs
 components:
 - name: app
   path: .
@@ -10,8 +10,7 @@ components:
   verify:
   - ruff check .
   - pytest
-  - pip install -r requirements.txt -q --break-system-packages
-  - python -m pytest --tb=short -q --junitxml=.agentsphere/reports/junit.xml
+  - pytest --tb=short -q --junitxml=.agentsphere/reports/junit.xml
   artifacts_ignore:
   - .venv/
   - __pycache__/
