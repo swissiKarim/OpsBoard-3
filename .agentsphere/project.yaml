@@ -1,15 +1,24 @@
 schemaVersion: 4
-rationale: 'greenfield: derived from requirement (deterministic)'
+rationale: FastAPI/SQLite OpsBoard skeleton — conftest.py installs deps into .deps/
+  before pytest collection; start script does same for web service
 components:
 - name: app
   path: .
   toolchain:
-    kind: python
     image: agentsphere/sandbox-polyglot
+    kind: python
   verify:
   - ruff check .
   - pytest
-  artifacts_ignore: []
+  - pytest --tb=short -q --junitxml=.agentsphere/reports/junit.xml
+  artifacts_ignore:
+  - .venv/
+  - __pycache__/
+  - '*.pyc'
+  - opsboard.db
+  - .pytest_cache/
+  - .ruff_cache/
+  - .deps/
   verifySlots:
     lint:
       command: ruff check .
@@ -18,16 +27,17 @@ components:
       command: pytest
       source: platform_default
 definition_of_done:
-- ruff check . und pytest laufen ohne Fehler
-- GET /health antwortet auf Port 8000 (Dienst web)
+- ruff check . passes
+- pytest passes green with single invocation
+- GET /health returns HTTP 200 on the web service
 network:
   needs: []
 services:
 - name: web
-  start: uvicorn app.main:app --host 0.0.0.0 --port 8000
+  start: bash scripts/start-web.sh
   port: 8000
   health:
     http: /health
-    timeoutSec: 30
+    timeoutSec: 60
   preview:
     path: /
