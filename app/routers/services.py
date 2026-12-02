@@ -11,7 +11,7 @@ from app.database import get_db
 from app.models import ServiceStatus
 from app.services.service_service import ServiceService
 
-router = APIRouter(prefix="/api/services", tags=["services"])
+router = APIRouter(prefix="/api/services", tags=["services"], redirect_slashes=False)
 
 
 class ServiceCreate(BaseModel):
