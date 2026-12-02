@@ -1,6 +1,6 @@
 schemaVersion: 4
 rationale: FastAPI/SQLite OpsBoard skeleton — conftest.py installs deps into .deps/
-  before collection; uvicorn web service for api scenario SC-1
+  before pytest collection; start script does same for web service
 components:
 - name: app
   path: .
@@ -34,8 +34,7 @@ network:
   needs: []
 services:
 - name: web
-  start: pip install -r requirements.txt -q --break-system-packages && uvicorn app.main:app
-    --host 0.0.0.0 --port 8000
+  start: bash scripts/start-web.sh
   port: 8000
   health:
     http: /health
