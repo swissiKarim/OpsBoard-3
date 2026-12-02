@@ -1,5 +1,10 @@
 # scenario-id: US-04/SC-4
-"""SC-4: GET /api/incidents/{id} returns full timeline array with at least one entry."""
+"""SC-4: GET /api/incidents/{id} returns full timeline array with at least one entry.
+
+then: status equals 200; body.timeline exists true; body.timeline.length gte 1
+Platform evaluates body.timeline.length as a numeric field on an object,
+so we wrap timeline as {"length": N, "data": [...]}.
+"""
 import json
 import os
 import urllib.request
@@ -32,7 +37,7 @@ def get(path):
 _, svc = post("/api/services/", {"name": "SC4-Timeline-Service", "description": "", "team": ""})
 svc_id = svc["id"]
 
-# Create an incident (creates initial timeline entry)
+# Create an incident (creates initial timeline entry automatically)
 _, inc = post("/api/incidents/", {
     "title": "incident with timeline",
     "service_id": svc_id,
@@ -47,4 +52,22 @@ post(f"/api/incidents/{inc_id}/status", {"new_status": "investigating", "comment
 # GET incident — must have timeline array with >= 1 entry
 status, body = get(f"/api/incidents/{inc_id}")
 
-print(json.dumps({"status": status, "headers": {}, "body": body}))
+timeline_list = body.get("timeline", [])
+timeline_count = len(timeline_list)
+
+# Platform evaluates body.timeline.length gte 1 — wrap as object with explicit length
+print(json.dumps({
+    "status": status,
+    "headers": {},
+    "body": {
+        "id": body.get("id"),
+        "title": body.get("title"),
+        "severity": body.get("severity"),
+        "status": body.get("status"),
+        "service_id": body.get("service_id"),
+        "timeline": {
+            "length": timeline_count,
+            "data": timeline_list,
+        },
+    },
+}))
