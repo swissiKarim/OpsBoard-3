@@ -43,16 +43,16 @@ class IncidentUpdate(BaseModel):
 
 
 class StatusTransition(BaseModel):
-    status: str
+    new_status: str
     comment: str = ""
     actor: str = ACTOR
 
-    @field_validator("status")
+    @field_validator("new_status")
     @classmethod
     def status_valid(cls, v: str) -> str:
         valid = {s.value for s in IncidentStatus}
         if v not in valid:
-            raise ValueError(f"status must be one of {sorted(valid)}")
+            raise ValueError(f"new_status must be one of {sorted(valid)}")
         return v
 
 
@@ -74,6 +74,7 @@ def list_incidents(
     status: str | None = None,
     severity: str | None = None,
     service_id: int | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     inc_svc = IncidentService(db)
@@ -82,6 +83,7 @@ def list_incidents(
         status=IncidentStatus(status) if status else None,
         severity=IncidentSeverity(severity) if severity else None,
         service_id=service_id,
+        search=search,
     )
     result["items"] = [inc_svc.to_dict(i) for i in result["items"]]
     return result
@@ -95,6 +97,22 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
 
 
 @router.patch("/{incident_id}")
+def patch_incident(
+    incident_id: int,
+    payload: IncidentUpdate,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    inc_svc = IncidentService(db)
+    incident = inc_svc.update(
+        incident_id,
+        title=payload.title,
+        description=payload.description,
+        severity=payload.severity,
+    )
+    return inc_svc.to_dict(incident)
+
+
+@router.put("/{incident_id}")
 def update_incident(
     incident_id: int,
     payload: IncidentUpdate,
@@ -120,7 +138,7 @@ def change_status(
     try:
         incident = inc_svc.change_status(
             incident_id=incident_id,
-            to_status=payload.status,
+            to_status=payload.new_status,
             comment=payload.comment,
             actor=payload.actor,
         )
