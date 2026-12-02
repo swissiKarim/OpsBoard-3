@@ -37,7 +37,7 @@ _, inc = post("/api/incidents/", {
 incident_id = inc["id"]
 
 # Wait to ensure a non-zero elapsed time before resolving
-time.sleep(1)
+time.sleep(3)  # ensures resolved_at - created_at >= 1s even with second-level timestamp precision
 
 # Transition open -> investigating -> resolved
 post(f"/api/incidents/{incident_id}/status", {"status": "investigating", "comment": "looking into it"})
