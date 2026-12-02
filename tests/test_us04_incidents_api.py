@@ -1,6 +1,9 @@
 """Integration tests for US-04: Incidents REST API endpoints."""
 from __future__ import annotations
 
+import os
+import tempfile
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -17,7 +20,6 @@ from app.main import app
 
 @pytest.fixture(scope="module")
 def client():
-    import os, tempfile
     fd, db_path = tempfile.mkstemp(suffix=".db")
     os.close(fd)
     db_url = f"sqlite:///{db_path}"
