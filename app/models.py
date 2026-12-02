@@ -40,7 +40,14 @@ class Service(Base):
     name = Column(String(255), nullable=False)
     description = Column(Text, default="")
     team = Column(String(255), default="")
-    status = Column(SAEnum(ServiceStatus), default=ServiceStatus.operational, nullable=False)
+    # 'status' column exists for schema compatibility but is NEVER set directly
+    # by callers — ServiceService.get_status() always derives it from open
+    # incidents (BR-01). The API never exposes a setter for this field.
+    status = Column(
+        SAEnum(ServiceStatus),
+        default=ServiceStatus.operational,
+        nullable=False,
+    )
 
     incidents = relationship("Incident", back_populates="service")
 
@@ -66,7 +73,7 @@ class Incident(Base):
     timeline = relationship(
         "TimelineEntry",
         back_populates="incident",
-        order_by="TimelineEntry.created_at",
+        order_by="TimelineEntry.timestamp",
     )
 
 
@@ -75,10 +82,11 @@ class TimelineEntry(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     incident_id = Column(Integer, ForeignKey("incidents.id"), nullable=False)
-    actor = Column(String(255), default="system")
+    actor = Column(String(255), default="OPSBOARD_DEMO_USER")
     comment = Column(Text, default="")
     from_status = Column(SAEnum(IncidentStatus), nullable=True)
     to_status = Column(SAEnum(IncidentStatus), nullable=True)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    # 'timestamp' is the canonical field name used in API responses (BR-04)
+    timestamp = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
 
     incident = relationship("Incident", back_populates="timeline")

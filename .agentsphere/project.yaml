@@ -1,6 +1,6 @@
 schemaVersion: 4
-rationale: FastAPI/SQLite OpsBoard skeleton — conftest.py installs deps into .deps/
-  before pytest collection; start script does same for web service
+rationale: FastAPI/SQLite OpsBoard — service layer, models, API routers; api scenarios
+  need web service
 components:
 - name: app
   path: .
