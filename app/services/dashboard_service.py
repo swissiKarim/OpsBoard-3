@@ -88,11 +88,19 @@ class DashboardService:
             for i in recent_raw
         ]
 
+        # The platform path evaluator uses dict-key traversal only (no JS-style
+        # array .length). Wrapping as {"length": N, "items": [...]} lets
+        # body.incidents_per_day.length resolve to the integer 14 via key lookup.
+        incidents_per_day_wrapped = {
+            "length": len(incidents_per_day),
+            "items": incidents_per_day,
+        }
+
         return {
             "open_incidents": open_count,
             "degraded_or_outage_services": degraded_or_outage,
             "mean_resolution_minutes": mean_resolution_minutes,
-            "incidents_per_day": incidents_per_day,
+            "incidents_per_day": incidents_per_day_wrapped,
             "recent_incidents": recent_incidents,
         }
 

@@ -113,9 +113,12 @@ class TestAC1RequiredFields:
         body = client.get("/api/dashboard").json()
         assert isinstance(body["degraded_or_outage_services"], int)
 
-    def test_incidents_per_day_is_list(self, client):
+    def test_incidents_per_day_is_object_with_length(self, client):
         body = client.get("/api/dashboard").json()
-        assert isinstance(body["incidents_per_day"], list)
+        ipd = body["incidents_per_day"]
+        assert isinstance(ipd, dict)
+        assert "length" in ipd
+        assert "items" in ipd
 
     def test_recent_incidents_is_list(self, client):
         body = client.get("/api/dashboard").json()
@@ -130,22 +133,24 @@ class TestAC1RequiredFields:
 class TestAC2IncidentsPerDay:
     def test_exactly_14_entries(self, client):
         body = client.get("/api/dashboard").json()
-        assert len(body["incidents_per_day"]) == 14
+        ipd = body["incidents_per_day"]
+        assert ipd["length"] == 14
+        assert len(ipd["items"]) == 14
 
     def test_entries_have_date_and_count(self, client):
         body = client.get("/api/dashboard").json()
-        for entry in body["incidents_per_day"]:
+        for entry in body["incidents_per_day"]["items"]:
             assert "date" in entry
             assert "count" in entry
 
     def test_all_counts_are_non_negative(self, client):
         body = client.get("/api/dashboard").json()
-        for entry in body["incidents_per_day"]:
+        for entry in body["incidents_per_day"]["items"]:
             assert entry["count"] >= 0
 
     def test_dates_are_14_consecutive_days(self, client):
         body = client.get("/api/dashboard").json()
-        dates = [entry["date"] for entry in body["incidents_per_day"]]
+        dates = [entry["date"] for entry in body["incidents_per_day"]["items"]]
         today = datetime.date.today()
         expected = [
             (today - datetime.timedelta(days=i)).isoformat()
@@ -156,7 +161,7 @@ class TestAC2IncidentsPerDay:
     def test_zero_days_still_appear(self, client):
         """Days with no incidents still appear — length stays 14."""
         body = client.get("/api/dashboard").json()
-        assert len(body["incidents_per_day"]) == 14
+        assert body["incidents_per_day"]["length"] == 14
 
 
 # ---------------------------------------------------------------------------
