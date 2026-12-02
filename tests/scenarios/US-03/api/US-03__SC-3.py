@@ -21,6 +21,10 @@ try:
         body = json.loads(resp.read().decode())
 except urllib.error.HTTPError as e:
     status = e.code
-    body = json.loads(e.read().decode())
+    try:
+        raw = e.read()
+        body = json.loads(raw.decode()) if raw else {}
+    except Exception:
+        body = {}
 
 print(json.dumps({"status": status, "headers": {}, "body": body}))
