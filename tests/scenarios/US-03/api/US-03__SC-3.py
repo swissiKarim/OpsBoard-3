@@ -10,7 +10,7 @@ base_url = os.environ.get("ASB_SVC_WEB_URL", os.environ.get("ASB_API_BASE", "htt
 # Send empty body — missing required "name" field
 payload = json.dumps({}).encode()
 req = urllib.request.Request(
-    f"{base_url}/api/services/",
+    f"{base_url}/api/services",
     data=payload,
     headers={"Content-Type": "application/json"},
     method="POST",
