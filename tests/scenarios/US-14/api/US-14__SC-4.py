@@ -1,0 +1,32 @@
+# scenario-id: US-14/SC-4
+"""SC-4: After seeding dashboard incidents_per_day array exists with entries."""
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[4]
+deps = str(root / ".deps")
+env = os.environ.copy()
+python_path = env.get("PYTHONPATH", "")
+env["PYTHONPATH"] = f"{deps}:{python_path}" if python_path else deps
+
+subprocess.run(
+    [sys.executable, "-m", "app.seed"],
+    check=False,
+    capture_output=True,
+    text=True,
+    env=env,
+    cwd=str(root),
+)
+
+base_url = os.environ.get("ASB_SVC_WEB_URL", os.environ.get("ASB_API_BASE", "http://localhost:8000"))
+
+req = urllib.request.Request(f"{base_url}/api/dashboard/")
+with urllib.request.urlopen(req) as resp:
+    status = resp.status
+    body = json.loads(resp.read().decode())
+
+print(json.dumps({"status": status, "headers": {}, "body": body}))
