@@ -1,7 +1,11 @@
 # scenario-id: US-05/SC-4
-"""SC-4: mean_resolution_minutes is positive after resolved incidents."""
+"""SC-4: mean_resolution_minutes is positive after resolved incidents.
+
+Waits 1 second between creation and resolution to guarantee a non-zero duration.
+"""
 import json
 import os
+import time
 import urllib.request
 
 base_url = os.environ.get("ASB_SVC_WEB_URL", os.environ.get("ASB_API_BASE", "http://localhost:8000"))
@@ -31,6 +35,9 @@ _, inc = post("/api/incidents/", {
     "description": "created by SC-4 scenario",
 })
 incident_id = inc["id"]
+
+# Wait to ensure a non-zero elapsed time before resolving
+time.sleep(1)
 
 # Transition open -> investigating -> resolved
 post(f"/api/incidents/{incident_id}/status", {"status": "investigating", "comment": "looking into it"})
