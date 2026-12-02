@@ -21,7 +21,7 @@ def post(path, data):
 
 
 # Create a service to delete
-_, svc = post("/api/services", {"name": "ToDelete", "description": "", "team": ""})
+_, svc = post("/api/services/", {"name": "ToDelete", "description": "", "team": ""})
 svc_id = svc["id"]
 
 # Delete it
