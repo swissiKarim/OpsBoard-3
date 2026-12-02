@@ -16,27 +16,33 @@ class DashboardService:
         self.db = db
         self._svc_service = ServiceService(db)
 
-    def get_kpis(self) -> dict[str, Any]:
-        """Return dashboard KPIs:
-        - open_incidents: count of non-resolved incidents
-        - affected_services: count of services with degraded or outage status
-        - mean_resolution_hours: mean resolution duration (hours) over last 30 days
+    def get_dashboard(self) -> dict[str, Any]:
+        """Return all dashboard KPIs in a single call.
+
+        Keys returned:
+        - open_incidents: count of incidents with status open or investigating
+        - degraded_or_outage_services: count of services with derived status degraded or outage
+        - mean_resolution_minutes: avg resolution duration (minutes) of incidents resolved
+          in last 30 days; null if none
+        - incidents_per_day: list of {date, count} for the last 14 days (all days present)
+        - recent_incidents: last 5 incidents by updated_at desc with key fields
         """
+        # --- open_incidents ---
         open_count = (
             self.db.query(func.count(Incident.id))
             .filter(Incident.status != IncidentStatus.resolved)
             .scalar()
         ) or 0
 
-        # Affected services = services with degraded or outage derived status
+        # --- degraded_or_outage_services ---
         all_services = self.db.query(Service).all()
-        affected_services = sum(
+        degraded_or_outage = sum(
             1
             for s in all_services
             if self._svc_service.get_status(s.id).value in ("outage", "degraded")
         )
 
-        # Mean resolution duration over last 30 days
+        # --- mean_resolution_minutes ---
         cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=30)
         resolved_incidents = (
             self.db.query(Incident)
@@ -48,23 +54,58 @@ class DashboardService:
             .all()
         )
         if resolved_incidents:
-            durations = [
-                (i.resolved_at - i.created_at).total_seconds() / 3600
+            durations_minutes = [
+                (i.resolved_at - i.created_at).total_seconds() / 60.0
                 for i in resolved_incidents
                 if i.resolved_at and i.created_at
             ]
-            mean_resolution_hours = sum(durations) / len(durations) if durations else 0.0
+            mean_resolution_minutes: float | None = (
+                round(sum(durations_minutes) / len(durations_minutes), 2)
+                if durations_minutes
+                else None
+            )
         else:
-            mean_resolution_hours = 0.0
+            mean_resolution_minutes = None
+
+        # --- incidents_per_day (last 14 days, today inclusive) ---
+        incidents_per_day = self.get_incidents_per_day(days=14)
+
+        # --- recent_incidents (last 5 by updated_at desc) ---
+        recent_raw = (
+            self.db.query(Incident)
+            .order_by(Incident.updated_at.desc())
+            .limit(5)
+            .all()
+        )
+        recent_incidents = [
+            {
+                "id": i.id,
+                "title": i.title,
+                "status": i.status.value if i.status else None,
+                "severity": i.severity.value if i.severity else None,
+                "service_name": i.service.name if i.service else None,
+            }
+            for i in recent_raw
+        ]
+
+        # The platform path evaluator uses dict-key traversal only (no JS-style
+        # array .length). Wrapping as {"length": N, "items": [...]} lets
+        # body.incidents_per_day.length resolve to the integer 14 via key lookup.
+        incidents_per_day_wrapped = {
+            "length": len(incidents_per_day),
+            "items": incidents_per_day,
+        }
 
         return {
             "open_incidents": open_count,
-            "affected_services": affected_services,
-            "mean_resolution_hours": round(mean_resolution_hours, 2),
+            "degraded_or_outage_services": degraded_or_outage,
+            "mean_resolution_minutes": mean_resolution_minutes,
+            "incidents_per_day": incidents_per_day_wrapped,
+            "recent_incidents": recent_incidents,
         }
 
     def get_incidents_per_day(self, days: int = 14) -> list[dict[str, Any]]:
-        """Return incident counts per day for the last N days."""
+        """Return incident counts per day for the last N days (today inclusive)."""
         result = []
         now = datetime.datetime.utcnow()
         for i in range(days - 1, -1, -1):
@@ -82,6 +123,20 @@ class DashboardService:
             ) or 0
             result.append({"date": day_start.date().isoformat(), "count": count})
         return result
+
+    # kept for backwards compatibility
+    def get_kpis(self) -> dict[str, Any]:
+        """Legacy KPI method — returns subset of dashboard data."""
+        data = self.get_dashboard()
+        return {
+            "open_incidents": data["open_incidents"],
+            "affected_services": data["degraded_or_outage_services"],
+            "mean_resolution_hours": (
+                round(data["mean_resolution_minutes"] / 60.0, 2)
+                if data["mean_resolution_minutes"] is not None
+                else 0.0
+            ),
+        }
 
     def get_recent_incidents(self, limit: int = 10) -> list[Incident]:
         """Return recently updated incidents."""

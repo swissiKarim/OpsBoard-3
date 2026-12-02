@@ -18,9 +18,9 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 # Register API routers
+app.include_router(dashboard.router)
 app.include_router(services.router)
 app.include_router(incidents.router)
-app.include_router(dashboard.router)
 
 
 @app.get("/health", tags=["ops"])
