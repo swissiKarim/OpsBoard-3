@@ -1,6 +1,6 @@
 schemaVersion: 4
-rationale: FastAPI/SQLite OpsBoard skeleton — uvicorn web service for api scenario
-  SC-1, pytest for unit tests
+rationale: FastAPI/SQLite OpsBoard skeleton — install deps then lint+test, uvicorn
+  web service for api scenario SC-1
 components:
 - name: app
   path: .
@@ -10,6 +10,7 @@ components:
   verify:
   - ruff check .
   - pytest
+  - pip install -r requirements.txt -q --break-system-packages
   - python -m pytest --tb=short -q --junitxml=.agentsphere/reports/junit.xml
   artifacts_ignore:
   - .venv/
@@ -33,10 +34,11 @@ network:
   needs: []
 services:
 - name: web
-  start: uvicorn app.main:app --host 0.0.0.0 --port 8000
+  start: pip install -r requirements.txt -q --break-system-packages && uvicorn app.main:app
+    --host 0.0.0.0 --port 8000
   port: 8000
   health:
     http: /health
-    timeoutSec: 30
+    timeoutSec: 60
   preview:
     path: /
