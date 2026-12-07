@@ -21,6 +21,16 @@
   </button>
 </div>
 
+{# ── Skeleton loaders (hidden; shown via JS while content loads) ── #}
+<div id="services-skeleton" class="skeleton-list" aria-hidden="true" style="display:none;">
+  {% for _ in range(3) %}
+  <div class="card skeleton-card" style="margin-bottom:var(--space-3);padding:var(--space-4);">
+    <div class="skeleton" style="height:16px;width:40%;margin-bottom:var(--space-2);"></div>
+    <div class="skeleton" style="height:12px;width:65%;"></div>
+  </div>
+  {% endfor %}
+</div>
+
 {# ── Filter / Search bar ── #}
 <form id="filter-form" method="get" action="/services"
       style="display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-6);align-items:flex-end;">
@@ -220,15 +230,12 @@
     <path d="M3 13v4c0 1.657 4.03 3 9 3s9-1.343 9-3v-4"/>
   </svg>
   <div class="empty-state-title">
-    {% if search %}No services match "{{ search }}"
-    {% elif status %}No services found
-    {% else %}No services yet{% endif %}
+    No services found
   </div>
   <div class="empty-state-text">
-    {% if search or status %}
-      Try a different search term or clear the filter.
-    {% else %}
-      Create your first service using the New Service button above.
+    {% if search %}No services match "{{ search }}". Try a different search term or clear the filter.
+    {% elif status %}No services match the selected status filter.
+    {% else %}Create your first service using the New Service button above.
     {% endif %}
   </div>
   <a href="/services" class="btn btn-ghost" style="margin-top:var(--space-4);">Clear filters</a>
