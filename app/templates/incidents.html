@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block title %}Incidents{% endblock %}
+{% block page_title %}Incidents{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-4);">
+  <div>
+    <h1 class="page-title">Incidents</h1>
+    <p class="page-subtitle">Track and manage operational incidents</p>
+  </div>
+  <button class="btn btn-primary"
+          data-testid="new-incident-button"
+          data-modal-open="new-incident-modal">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" style="margin-right:6px;">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    New Incident
+  </button>
+</div>
+
+{# ── Filter / Search bar ── #}
+<div class="toolbar" style="margin-bottom:var(--space-4);display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;">
+  <div style="flex:1;min-width:200px;position:relative;">
+    <label for="incident-search" class="sr-only">Search incidents</label>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--color-text-muted);">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input id="incident-search"
+           type="search"
+           name="q"
+           placeholder="Search incidents…"
+           class="form-input"
+           style="padding-left:34px;"
+           data-testid="search-input"
+           value="{{ q or '' }}"
+           autocomplete="off" />
+  </div>
+
+  <div>
+    <label for="filter-status" class="sr-only">Filter by status</label>
+    <select id="filter-status"
+            name="status"
+            class="form-input"
+            data-testid="filter-status"
+            style="min-width:140px;">
+      <option value="">All statuses</option>
+      <option value="open"          {% if status_filter == 'open' %}selected{% endif %}>Open</option>
+      <option value="investigating" {% if status_filter == 'investigating' %}selected{% endif %}>Investigating</option>
+      <option value="resolved"      {% if status_filter == 'resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+  </div>
+
+  <div>
+    <label for="filter-severity" class="sr-only">Filter by severity</label>
+    <select id="filter-severity"
+            name="severity"
+            class="form-input"
+            style="min-width:130px;">
+      <option value="">All severities</option>
+      <option value="SEV1" {% if severity_filter == 'SEV1' %}selected{% endif %}>SEV1</option>
+      <option value="SEV2" {% if severity_filter == 'SEV2' %}selected{% endif %}>SEV2</option>
+      <option value="SEV3" {% if severity_filter == 'SEV3' %}selected{% endif %}>SEV3</option>
+    </select>
+  </div>
+</div>
+
+{# ── Skeleton loaders ── #}
+<div id="incidents-skeleton" class="skeleton-list" aria-hidden="true" style="display:none;">
+  {% for _ in range(5) %}
+  <div class="card skeleton-card" style="margin-bottom:var(--space-2);padding:var(--space-4);display:flex;gap:var(--space-4);align-items:center;">
+    <div class="skeleton" style="height:20px;width:60px;border-radius:var(--radius-full);"></div>
+    <div class="skeleton" style="height:14px;flex:1;"></div>
+    <div class="skeleton" style="height:20px;width:80px;border-radius:var(--radius-full);"></div>
+  </div>
+  {% endfor %}
+</div>
+
+{# ── Incidents table ── #}
+<div class="card">
+  {% if incidents %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Severity</th>
+            <th scope="col">Title</th>
+            <th scope="col">Service</th>
+            <th scope="col">Status</th>
+            <th scope="col">Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inc in incidents %}
+          <tr tabindex="0"
+              onclick="window.location='/incidents/{{ inc.id }}'"
+              onkeydown="if(event.key==='Enter')window.location='/incidents/{{ inc.id }}'"
+              style="cursor:pointer;">
+            <td>
+              <span class="badge badge-{{ inc.severity.lower() }}">{{ inc.severity }}</span>
+            </td>
+            <td style="font-weight:500;">{{ inc.title }}</td>
+            <td style="color:var(--color-text-muted);">
+              {{ inc.service.name if inc.service else '—' }}
+            </td>
+            <td>
+              <span class="badge badge-{{ inc.status }}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                {{ inc.status|capitalize }}
+              </span>
+            </td>
+            <td style="color:var(--color-text-muted);font-size:var(--text-xs);">
+              {{ inc.created_at.strftime('%Y-%m-%d %H:%M') if inc.created_at else '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# Mobile cards #}
+    <div class="mobile-cards">
+      {% for inc in incidents %}
+      <a href="/incidents/{{ inc.id }}" class="mobile-card" style="display:block;text-decoration:none;color:inherit;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);">
+          <span class="badge badge-{{ inc.severity.lower() }}">{{ inc.severity }}</span>
+          <span class="badge badge-{{ inc.status }}">
+            <span class="badge-dot" aria-hidden="true"></span>
+            {{ inc.status|capitalize }}
+          </span>
+        </div>
+        <div style="font-weight:500;margin-bottom:var(--space-1);">{{ inc.title }}</div>
+        {% if inc.service %}
+        <div style="font-size:var(--text-xs);color:var(--color-text-muted);">{{ inc.service.name }}</div>
+        {% endif %}
+      </a>
+      {% endfor %}
+    </div>
+
+    {# Pagination #}
+    {% if total_pages > 1 %}
+    <div class="pagination" style="padding:var(--space-4);display:flex;gap:var(--space-2);justify-content:center;align-items:center;">
+      {% if page > 1 %}
+      <a href="?page={{ page - 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if severity_filter %}&severity={{ severity_filter }}{% endif %}"
+         class="btn btn-ghost btn-sm" data-testid="pagination-prev">← Previous</a>
+      {% endif %}
+      <span style="font-size:var(--text-sm);color:var(--color-text-muted);">Page {{ page }} of {{ total_pages }}</span>
+      {% if page < total_pages %}
+      <a href="?page={{ page + 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if severity_filter %}&severity={{ severity_filter }}{% endif %}"
+         class="btn btn-ghost btn-sm" data-testid="pagination-next">Next →</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  {% else %}
+    {# Empty state #}
+    <div class="empty-state" data-testid="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" aria-hidden="true">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+      <div class="empty-state-title">
+        {% if q %}No incidents match "{{ q }}"
+        {% elif status_filter or severity_filter %}No incidents match the current filters
+        {% else %}No incidents yet{% endif %}
+      </div>
+      <div class="empty-state-text">
+        {% if q or status_filter or severity_filter %}
+          Try adjusting your search or filters.
+        {% else %}
+          Create your first incident using the button above.
+        {% endif %}
+      </div>
+      {% if not q and not status_filter and not severity_filter %}
+      <button class="btn btn-primary"
+              style="margin-top:var(--space-4);"
+              data-modal-open="new-incident-modal">
+        Create Incident
+      </button>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block modals %}
+{# ── New Incident Modal ── #}
+<div id="new-incident-modal" class="modal-backdrop" role="dialog"
+     aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">New Incident</span>
+      <button class="modal-close"
+              data-modal-close="new-incident-modal"
+              aria-label="Close dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="new-incident-form" autocomplete="off" novalidate>
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="incident-title-input" class="form-label">
+          Title <span aria-hidden="true">*</span>
+        </label>
+        <input id="incident-title-input"
+               name="title"
+               type="text"
+               class="form-input"
+               placeholder="Brief description of the incident"
+               data-testid="incident-title-input"
+               required />
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="incident-service-select" class="form-label">
+          Service <span aria-hidden="true">*</span>
+        </label>
+        <select id="incident-service-select"
+                name="service_id"
+                class="form-input"
+                data-testid="incident-service-select"
+                required>
+          <option value="">Select a service…</option>
+          {% for svc in all_services %}
+          <option value="{{ svc.id }}">{{ svc.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="incident-severity-select" class="form-label">
+          Severity <span aria-hidden="true">*</span>
+        </label>
+        <select id="incident-severity-select"
+                name="severity"
+                class="form-input"
+                data-testid="incident-severity-select"
+                required>
+          <option value="">Select severity…</option>
+          <option value="SEV1">SEV1 — Critical</option>
+          <option value="SEV2">SEV2 — High</option>
+          <option value="SEV3">SEV3 — Medium</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-6);">
+        <label for="incident-description-input" class="form-label">Description</label>
+        <textarea id="incident-description-input"
+                  name="description"
+                  class="form-input"
+                  rows="3"
+                  placeholder="Optional details about the incident"
+                  data-testid="incident-description-input"
+                  style="resize:vertical;"></textarea>
+      </div>
+
+      <div style="display:flex;gap:var(--space-3);justify-content:flex-end;">
+        <button type="button"
+                class="btn btn-ghost"
+                data-modal-close="new-incident-modal">
+          Cancel
+        </button>
+        <button type="submit"
+                class="btn btn-primary"
+                data-testid="incident-submit">
+          Create Incident
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// ── Incident form submit ────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('new-incident-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const title      = (form.querySelector('[name="title"]') || {}).value || '';
+    const service_id = (form.querySelector('[name="service_id"]') || {}).value || '';
+    const severity   = (form.querySelector('[name="severity"]') || {}).value || '';
+    const description= (form.querySelector('[name="description"]') || {}).value || '';
+    const submitBtn  = form.querySelector('[data-testid="incident-submit"]');
+
+    if (!title.trim() || !service_id || !severity) {
+      window.showToast('Please fill in all required fields.', 'error');
+      return;
+    }
+
+    submitBtn && (submitBtn.disabled = true);
+    try {
+      const resp = await fetch('/api/incidents/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          service_id: parseInt(service_id, 10),
+          severity,
+          description,
+        }),
+      });
+      if (resp.ok) {
+        window.showToast('Incident "' + title.trim() + '" created.', 'success');
+        window.closeModal('new-incident-modal');
+        form.reset();
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        const data = await resp.json().catch(() => ({}));
+        const msg = (data.detail && typeof data.detail === 'string')
+          ? data.detail
+          : 'Failed to create incident.';
+        window.showToast(msg, 'error');
+      }
+    } catch (err) {
+      window.showToast('Network error — could not create incident.', 'error');
+    } finally {
+      submitBtn && (submitBtn.disabled = false);
+    }
+  });
+});
+
+// ── Filters: update URL on change ──────────────────────────────────────────
+(function () {
+  ['filter-status', 'filter-severity'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', function () {
+      const url = new URL(window.location.href);
+      const val = el.value;
+      const param = id === 'filter-status' ? 'status' : 'severity';
+      if (val) url.searchParams.set(param, val);
+      else url.searchParams.delete(param);
+      url.searchParams.delete('page');
+      window.location.href = url.toString();
+    });
+  });
+
+  const searchInput = document.getElementById('incident-search');
+  if (searchInput) {
+    let timer;
+    searchInput.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        const url = new URL(window.location.href);
+        const val = searchInput.value.trim();
+        if (val) url.searchParams.set('q', val);
+        else url.searchParams.delete('q');
+        url.searchParams.delete('page');
+        window.location.href = url.toString();
+      }, 400);
+    });
+  }
+})();
+</script>
+{% endblock %}
