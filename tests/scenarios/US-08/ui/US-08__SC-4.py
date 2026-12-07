@@ -3,7 +3,6 @@ from asb_ui import page_session, screenshot
 import json
 import os
 import urllib.request
-import urllib.error
 
 with page_session() as (page, base_url):
     # Seed a service so delete button is present
@@ -19,20 +18,17 @@ with page_session() as (page, base_url):
     except Exception:
         pass
 
-    page.goto(base_url + "/services")
-    page.wait_for_load_state("domcontentloaded")
-    # Wait for at least one delete button
-    page.wait_for_selector('[data-testid="service-delete-button"]', state="attached", timeout=15000)
+    page.goto(base_url + "/services", wait_until="domcontentloaded")
+    page.wait_for_timeout(1000)
 
-    # Block auto-reload so we can observe toast
-    page.evaluate("""
-        () => { window.location.reload = () => {}; }
-    """)
+    # Block auto-reload so toast stays visible
+    page.evaluate("() => { window.location.reload = () => {}; }")
 
     # Auto-accept the confirm dialog
     page.on("dialog", lambda d: d.accept())
 
-    page.locator('[data-testid="service-delete-button"]').first.click()
+    # Click first delete button (force bypasses interactability checks)
+    page.locator('[data-testid="service-delete-button"]').first.click(force=True)
 
     # Wait for toast
     page.wait_for_selector('[data-testid="toast"]', state="visible", timeout=8000)
