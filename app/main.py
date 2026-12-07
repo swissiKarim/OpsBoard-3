@@ -166,6 +166,7 @@ def services_page(
     page: int = 1,
     search: str = "",
     status: str = "",
+    q: str | None = None,
 ):
     """Services list page with search, status filter and pagination."""
     db = SessionLocal()
@@ -173,18 +174,21 @@ def services_page(
         from app.services.service_service import ServiceService as _SvcSvc
         svc_svc = _SvcSvc(db)
 
-        PAGE_SIZE = 20
-        q = db.query(models.Service)
+        # q parameter takes precedence over search for compatibility
+        search_term = q if q is not None else search
 
-        if search:
-            like = f"%{search}%"
-            q = q.filter(
+        PAGE_SIZE = 20
+        query = db.query(models.Service)
+
+        if search_term:
+            like = f"%{search_term}%"
+            query = query.filter(
                 models.Service.name.ilike(like)
                 | models.Service.description.ilike(like)
                 | models.Service.team.ilike(like)
             )
 
-        all_svcs = q.all()
+        all_svcs = query.all()
 
         # Derive status for each service, then filter
         def _svc_dict(svc):
@@ -205,7 +209,7 @@ def services_page(
         total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
         page = max(1, min(page, total_pages))
         start = (page - 1) * PAGE_SIZE
-        services_page_items = all_dicts[start : start + PAGE_SIZE]
+        services_page_items = all_dicts[start: start + PAGE_SIZE]
 
         return templates.TemplateResponse(
             request=request,
@@ -216,8 +220,9 @@ def services_page(
                 "page": page,
                 "total": total,
                 "total_pages": total_pages,
-                "search": search,
+                "search": search_term,
                 "status_filter": status,
+                "q": search_term,
             },
         )
     finally:
@@ -225,9 +230,61 @@ def services_page(
 
 
 @app.get("/incidents", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
-def incidents_page(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="stub.html",
-        context={"active_nav": "incidents", "page_name": "Incidents"},
-    )
+def incidents_page(
+    request: Request,
+    page: int = 1,
+    q: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+):
+    """Incidents list page."""
+    db = SessionLocal()
+    try:
+        query = db.query(models.Incident)
+        if q:
+            query = query.filter(models.Incident.title.ilike(f"%{q}%"))
+        if status:
+            try:
+                query = query.filter(
+                    models.Incident.status == models.IncidentStatus(status)
+                )
+            except ValueError:
+                pass
+        if severity:
+            try:
+                query = query.filter(
+                    models.Incident.severity == models.IncidentSeverity(severity)
+                )
+            except ValueError:
+                pass
+
+        total = query.count()
+        page_size = 20
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        incidents = (
+            query.order_by(models.Incident.updated_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+
+        # Load all services for the new-incident modal dropdown
+        all_services = db.query(models.Service).order_by(models.Service.name).all()
+
+        return templates.TemplateResponse(
+            request=request,
+            name="incidents.html",
+            context={
+                "active_nav": "incidents",
+                "incidents": incidents,
+                "all_services": all_services,
+                "total": total,
+                "page": page,
+                "total_pages": total_pages,
+                "q": q or "",
+                "status_filter": status or "",
+                "severity_filter": severity or "",
+            },
+        )
+    finally:
+        db.close()

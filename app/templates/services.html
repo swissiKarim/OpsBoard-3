@@ -9,6 +9,54 @@
   <p class="page-subtitle">All monitored services and their current status</p>
 </div>
 
+{# ── Create Service Form ── #}
+<div class="card" style="margin-bottom:var(--space-6);">
+  <div class="card-header">
+    <span class="card-title">Create Service</span>
+  </div>
+  <form id="create-service-form" method="post" action="/services" autocomplete="off"
+        style="padding:var(--space-4) 0 0;">
+    <div class="form-row" style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group" style="flex:2;min-width:180px;">
+        <label for="service-name-input" class="form-label">Service Name <span aria-hidden="true">*</span></label>
+        <input id="service-name-input"
+               name="name"
+               type="text"
+               class="form-input"
+               placeholder="e.g. Auth Service"
+               data-testid="service-name-input"
+               required
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="flex:2;min-width:180px;">
+        <label for="service-desc-input" class="form-label">Description</label>
+        <input id="service-desc-input"
+               name="description"
+               type="text"
+               class="form-input"
+               placeholder="Optional description"
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="flex:1;min-width:140px;">
+        <label for="service-team-input" class="form-label">Team</label>
+        <input id="service-team-input"
+               name="team"
+               type="text"
+               class="form-input"
+               placeholder="e.g. Platform"
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="flex-shrink:0;">
+        <button type="submit"
+                class="btn btn-primary"
+                data-testid="service-submit">
+          Add Service
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+
 {# ── Filter / Search bar ── #}
 <div class="card" style="margin-bottom: var(--space-16);">
   <form method="get" action="/services" class="filter-bar" role="search" id="services-filter-form">
@@ -22,11 +70,11 @@
       </svg>
       <input id="services-search"
              type="search"
-             name="search"
+             name="q"
              placeholder="Search services…"
              autocomplete="off"
              data-testid="search-input"
-             value="{{ search or '' }}" />
+             value="{{ q or '' }}" />
     </div>
 
     <div class="filter-bar-controls">
@@ -45,6 +93,16 @@
   </form>
 </div>
 
+{# ── Skeleton loaders (shown while JS loads, hidden once content ready) ── #}
+<div id="services-skeleton" class="skeleton-list" aria-hidden="true" style="display:none;">
+  {% for _ in range(3) %}
+  <div class="card skeleton-card" style="margin-bottom:var(--space-3);padding:var(--space-4);">
+    <div class="skeleton" style="height:16px;width:40%;margin-bottom:var(--space-2);"></div>
+    <div class="skeleton" style="height:12px;width:65%;"></div>
+  </div>
+  {% endfor %}
+</div>
+
 {# ── Services table ── #}
 <div class="card">
   {% if services %}
@@ -55,12 +113,13 @@
           <th scope="col">Team</th>
           <th scope="col">Status</th>
           <th scope="col">Description</th>
+          <th scope="col"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {% for svc in services %}
         <tr>
-          <td><a href="/services/{{ svc.id }}" class="link-primary">{{ svc.name }}</a></td>
+          <td style="font-weight:600;">{{ svc.name }}</td>
           <td>{{ svc.team or '—' }}</td>
           <td>
             <span class="badge badge-{{ svc.status }}">
@@ -69,12 +128,38 @@
             </span>
           </td>
           <td class="text-muted">{{ svc.description or '—' }}</td>
+          <td style="text-align:right;">
+            <button class="btn btn-ghost btn-sm"
+                    data-testid="service-delete-{{ svc.id }}"
+                    onclick="deleteService({{ svc.id }}, '{{ svc.name|replace("'", "\\'") }}')"
+                    style="color:var(--color-outage);">
+              Delete
+            </button>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+
+    {# Mobile cards #}
+    <div class="mobile-cards">
+      {% for svc in services %}
+      <div class="mobile-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);">
+          <span style="font-weight:600;">{{ svc.name }}</span>
+          <span class="badge badge-{{ svc.status }}">
+            <span class="badge-dot" aria-hidden="true"></span>
+            {{ svc.status|capitalize }}
+          </span>
+        </div>
+        {% if svc.team %}<div style="font-size:var(--text-xs);color:var(--color-text-muted);">{{ svc.team }}</div>{% endif %}
+        {% if svc.description %}<div style="font-size:var(--text-sm);margin-top:var(--space-1);">{{ svc.description }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
   {% else %}
-    <div class="empty-state">
+    <div class="empty-state" data-testid="empty-state">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.5" aria-hidden="true">
         <ellipse cx="12" cy="5" rx="9" ry="3"/>
@@ -82,13 +167,13 @@
         <path d="M3 9v4c0 1.657 4.03 3 9 3s9-1.343 9-3V9"/>
         <path d="M3 13v4c0 1.657 4.03 3 9 3s9-1.343 9-3v-4"/>
       </svg>
-      <div class="empty-state-title">No services found</div>
+      <div class="empty-state-title">
+        {% if q %}No services match "{{ q }}"{% elif status_filter %}No services found{% else %}No services yet{% endif %}
+      </div>
       <div class="empty-state-text">
-        {% if search or status_filter %}
-          No services match your current filters.
-        {% else %}
-          No services have been added yet.
-        {% endif %}
+        {% if q %}Try a different search term or clear the filter.
+        {% elif status_filter %}No services match your current filters.
+        {% else %}Create your first service using the form above.{% endif %}
       </div>
     </div>
   {% endif %}
@@ -98,7 +183,7 @@
 {% if total_pages > 1 %}
 <nav class="pagination" aria-label="Services pagination">
   {% if page > 1 %}
-    <a href="/services?page={{ page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+    <a href="/services?page={{ page - 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
        class="btn btn-secondary pagination-btn"
        data-testid="pagination-prev"
        aria-label="Previous page">
@@ -115,7 +200,7 @@
   </span>
 
   {% if page < total_pages %}
-    <a href="/services?page={{ page + 1 }}{% if search %}&search={{ search }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+    <a href="/services?page={{ page + 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
        class="btn btn-secondary pagination-btn"
        data-testid="pagination-next"
        aria-label="Next page">
@@ -133,6 +218,67 @@
 
 {% block extra_scripts %}
 <script>
+// ── Service form: submit via fetch, show toast ──────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('create-service-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const nameInput = form.querySelector('[data-testid="service-name-input"]');
+    const submitBtn = form.querySelector('[data-testid="service-submit"]');
+    const name = nameInput ? nameInput.value.trim() : '';
+    const description = (form.querySelector('[name="description"]') || {}).value || '';
+    const team = (form.querySelector('[name="team"]') || {}).value || '';
+
+    if (!name) {
+      window.showToast('Service name is required.', 'error');
+      return;
+    }
+
+    submitBtn && (submitBtn.disabled = true);
+    try {
+      const resp = await fetch('/api/services/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description, team }),
+      });
+      if (resp.ok) {
+        window.showToast('Service "' + name + '" created successfully.', 'success');
+        form.reset();
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        const data = await resp.json().catch(() => ({}));
+        const msg = (data.detail && typeof data.detail === 'string')
+          ? data.detail
+          : 'Failed to create service.';
+        window.showToast(msg, 'error');
+      }
+    } catch (err) {
+      window.showToast('Network error — could not create service.', 'error');
+    } finally {
+      submitBtn && (submitBtn.disabled = false);
+    }
+  });
+});
+
+// ── Delete service ──────────────────────────────────────────────────────────
+async function deleteService(id, name) {
+  if (!confirm('Delete service "' + name + '"? This cannot be undone.')) return;
+  try {
+    const resp = await fetch('/api/services/' + id, { method: 'DELETE' });
+    if (resp.ok || resp.status === 204) {
+      window.showToast('Service "' + name + '" deleted.', 'success');
+      setTimeout(() => window.location.reload(), 800);
+    } else {
+      window.showToast('Failed to delete service.', 'error');
+    }
+  } catch (err) {
+    window.showToast('Network error — could not delete service.', 'error');
+  }
+}
+
+// ── Search: update URL on input ──────────────────────────────────────────
 (function () {
   var searchInput = document.querySelector('[data-testid="search-input"]');
   if (!searchInput) return;
@@ -141,9 +287,9 @@
     var params = new URLSearchParams(window.location.search);
     var val = searchInput.value;
     if (val) {
-      params.set('search', val);
+      params.set('q', val);
     } else {
-      params.delete('search');
+      params.delete('q');
     }
     params.delete('page');
     var qs = params.toString();
