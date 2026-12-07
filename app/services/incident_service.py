@@ -128,13 +128,20 @@ class IncidentService:
     def list(
         self,
         page: int = 1,
+        search: str | None = None,
         **filters: Any,
     ) -> dict[str, Any]:
         """Return paginated list of incidents (BR-05: max 20 per page).
 
         Supported filter kwargs: status, severity, service_id.
+        Optional search: filters by title or description (case-insensitive).
         """
         q = self.db.query(Incident)
+        if search:
+            term = f"%{search}%"
+            q = q.filter(
+                (Incident.title.ilike(term)) | (Incident.description.ilike(term))
+            )
         for field, value in filters.items():
             if value is not None and hasattr(Incident, field):
                 q = q.filter(getattr(Incident, field) == value)
