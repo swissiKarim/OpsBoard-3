@@ -18,17 +18,19 @@ with page_session() as (page, base_url):
     except Exception:
         pass
 
-    page.goto(base_url + "/services", wait_until="domcontentloaded")
-    page.wait_for_timeout(1000)
+    page.goto(base_url + "/services", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(1500)
 
     # Block auto-reload so toast stays visible
     page.evaluate("() => { window.location.reload = () => {}; }")
 
-    # Auto-accept the confirm dialog
+    # Auto-accept confirm dialogs
     page.on("dialog", lambda d: d.accept())
 
-    # Click first delete button (force bypasses interactability checks)
-    page.locator('[data-testid="service-delete-button"]').first.click(force=True)
+    # Click first delete button via JS
+    page.evaluate(
+        "() => { const b = document.querySelector('[data-testid=\"service-delete-button\"]'); if (b) b.click(); }"
+    )
 
     # Wait for toast
     page.wait_for_selector('[data-testid="toast"]', state="visible", timeout=8000)

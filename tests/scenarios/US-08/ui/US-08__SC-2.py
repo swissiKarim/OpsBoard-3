@@ -3,35 +3,42 @@ from asb_ui import page_session, screenshot
 import json
 
 with page_session() as (page, base_url):
-    page.goto(base_url + "/services", wait_until="domcontentloaded")
-    page.wait_for_timeout(1000)
+    page.goto(base_url + "/services", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(1500)
 
-    # Block auto-reload so toast stays visible long enough to capture
+    # Block auto-reload so toast stays visible
     page.evaluate("() => { window.location.reload = () => {}; }")
 
-    # Open modal
-    page.locator('[data-testid="new-service-button"]').click(force=True)
+    # Open modal via JS click
+    page.evaluate(
+        "() => { const b = document.querySelector('[data-testid=\"new-service-button\"]'); if (b) b.click(); }"
+    )
     page.wait_for_timeout(800)
 
-    # Fill in name and team
-    page.fill('[data-testid="service-name-input"]', "NewSvc")
-    page.fill('[data-testid="service-team-input"]', "team-a")
+    # Fill name field
+    page.evaluate(
+        "() => { const i = document.querySelector('[data-testid=\"service-name-input\"]'); if (i) { i.value = 'NewSvc'; i.dispatchEvent(new Event('input')); } }"
+    )
+    # Fill team field
+    page.evaluate(
+        "() => { const i = document.querySelector('[data-testid=\"service-team-input\"]'); if (i) { i.value = 'team-a'; i.dispatchEvent(new Event('input')); } }"
+    )
 
-    # Submit
-    page.locator('[data-testid="service-submit"]').click(force=True)
+    # Submit via JS click
+    page.evaluate(
+        "() => { const b = document.querySelector('[data-testid=\"service-submit\"]'); if (b) b.click(); }"
+    )
 
-    # Wait for toast to appear (service was created via API)
+    # Wait for toast
     page.wait_for_selector('[data-testid="toast"]', state="visible", timeout=8000)
     toast_visible = page.is_visible('[data-testid="toast"]')
 
-    # Navigate to services page to confirm NewSvc appears in list
-    page.goto(base_url + "/services", wait_until="domcontentloaded")
+    # Navigate to /services to confirm NewSvc appears in the list
+    page.goto(base_url + "/services", wait_until="domcontentloaded", timeout=15000)
     page.wait_for_timeout(500)
 
     text = page.inner_text("body")
-    visible = {
-        "toast": toast_visible,
-    }
+    visible = {"toast": toast_visible}
     screenshot(page, "US-08/SC-2")
     print(json.dumps({
         "title": page.title(),

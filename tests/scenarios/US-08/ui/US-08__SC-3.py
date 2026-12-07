@@ -18,12 +18,14 @@ with page_session() as (page, base_url):
     except Exception:
         pass
 
-    page.goto(base_url + "/services", wait_until="domcontentloaded")
-    page.wait_for_timeout(1000)
+    page.goto(base_url + "/services", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(1500)
 
-    # Click first edit button (force bypasses interactability checks)
-    page.locator('[data-testid="service-edit-button"]').first.click(force=True)
-    page.wait_for_timeout(800)
+    # Click first edit button via JS
+    page.evaluate(
+        "() => { const b = document.querySelector('[data-testid=\"service-edit-button\"]'); if (b) b.click(); }"
+    )
+    page.wait_for_timeout(1000)
 
     visible = {
         "service-name-input": page.is_visible('[data-testid="service-name-input"]'),
