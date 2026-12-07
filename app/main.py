@@ -1,13 +1,13 @@
 import datetime
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401 — registers all models with Base
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, get_db
 from app.routers import dashboard, incidents, services
 
 # Create all tables at startup
@@ -41,6 +41,21 @@ def get_db_session() -> Session:
         return db
     finally:
         pass  # caller must close
+
+
+# ---------------------------------------------------------------------------
+# View helpers
+# ---------------------------------------------------------------------------
+
+class _IncidentView:
+    """Lightweight wrapper around an Incident ORM object that adds service_name."""
+
+    def __init__(self, incident: "models.Incident", service_name: str) -> None:
+        self._inc = incident
+        self.service_name = service_name
+
+    def __getattr__(self, name: str):
+        return getattr(self._inc, name)
 
 
 # ---------------------------------------------------------------------------
@@ -225,9 +240,84 @@ def services_page(
 
 
 @app.get("/incidents", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
-def incidents_page(request: Request):
+def incidents_page(
+    request: Request,
+    page: int = 1,
+    status: str | None = None,
+    severity: str | None = None,
+    service_id: int | None = None,
+    search: str | None = None,
+    sort: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """Incidents list page with search, filter, sort and pagination."""
+    from app.models import IncidentSeverity, IncidentStatus
+    from app.services.incident_service import PAGE_SIZE
+
+    # Build query
+    q = db.query(models.Incident)
+
+    # Filters
+    if search:
+        term = f"%{search}%"
+        q = q.filter(
+            (models.Incident.title.ilike(term))
+            | (models.Incident.description.ilike(term))
+        )
+    if status:
+        try:
+            q = q.filter(models.Incident.status == IncidentStatus(status))
+        except ValueError:
+            pass
+    if severity:
+        try:
+            q = q.filter(models.Incident.severity == IncidentSeverity(severity))
+        except ValueError:
+            pass
+    if service_id:
+        q = q.filter(models.Incident.service_id == service_id)
+
+    total = q.count()
+
+    # Sorting
+    sort_map = {
+        "updated_desc": models.Incident.updated_at.desc(),
+        "updated_asc": models.Incident.updated_at.asc(),
+        "severity_asc": models.Incident.severity.asc(),
+        "severity_desc": models.Incident.severity.desc(),
+        "status_asc": models.Incident.status.asc(),
+    }
+    order = sort_map.get(sort or "updated_desc", models.Incident.updated_at.desc())
+    q = q.order_by(order)
+
+    # Pagination
+    total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = max(1, min(page, total_pages))
+    incidents_raw = q.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
+
+    # Build list of dicts with service_name attached (avoids mutating ORM objects)
+    service_map = {svc.id: svc.name for svc in db.query(models.Service).all()}
+    incidents_with_names = []
+    for inc in incidents_raw:
+        incidents_with_names.append(_IncidentView(inc, service_map.get(inc.service_id, "Unknown")))
+
+    # All services for filter dropdown
+    all_services = db.query(models.Service).order_by(models.Service.name).all()
+
     return templates.TemplateResponse(
         request=request,
-        name="stub.html",
-        context={"active_nav": "incidents", "page_name": "Incidents"},
+        name="incidents.html",
+        context={
+            "active_nav": "incidents",
+            "incidents": incidents_with_names,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "search": search or "",
+            "status": status or "",
+            "severity": severity or "",
+            "service_id": service_id,
+            "sort": sort or "updated_desc",
+            "services": all_services,
+        },
     )

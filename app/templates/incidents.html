@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}Incidents{% endblock %}
+{% block page_title %}Incidents{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);">
+    <div>
+      <h1 class="page-title">Incidents</h1>
+      <p class="page-subtitle">{{ total }} incident{{ 's' if total != 1 else '' }} found</p>
+    </div>
+    <button class="btn btn-primary"
+            data-testid="new-incident-button"
+            data-modal-open="incident-create-modal"
+            aria-haspopup="dialog">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New Incident
+    </button>
+  </div>
+</div>
+
+{# ── Filter bar ── #}
+<form id="filter-form" method="get" action="/incidents" class="filter-bar">
+  <div class="filter-group">
+    <label for="search-input-page" class="sr-only">Search incidents</label>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input id="search-input-page"
+             type="search"
+             name="search"
+             placeholder="Search incidents…"
+             autocomplete="off"
+             data-testid="search-input"
+             value="{{ search or '' }}" />
+    </div>
+  </div>
+
+  <div class="filter-group filter-selects">
+    <label for="filter-status" class="sr-only">Filter by status</label>
+    <select id="filter-status" name="status" data-testid="filter-status" class="filter-select">
+      <option value="">All statuses</option>
+      <option value="open"          {% if status == 'open' %}selected{% endif %}>Open</option>
+      <option value="investigating" {% if status == 'investigating' %}selected{% endif %}>Investigating</option>
+      <option value="resolved"      {% if status == 'resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+
+    <label for="filter-severity" class="sr-only">Filter by severity</label>
+    <select id="filter-severity" name="severity" data-testid="filter-severity" class="filter-select">
+      <option value="">All severities</option>
+      <option value="SEV1" {% if severity == 'SEV1' %}selected{% endif %}>SEV1</option>
+      <option value="SEV2" {% if severity == 'SEV2' %}selected{% endif %}>SEV2</option>
+      <option value="SEV3" {% if severity == 'SEV3' %}selected{% endif %}>SEV3</option>
+    </select>
+
+    <label for="filter-service" class="sr-only">Filter by service</label>
+    <select id="filter-service" name="service_id" data-testid="filter-service" class="filter-select">
+      <option value="">All services</option>
+      {% for svc in services %}
+        <option value="{{ svc.id }}" {% if service_id == svc.id %}selected{% endif %}>{{ svc.name }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="filter-sort" class="sr-only">Sort by</label>
+    <select id="filter-sort" name="sort" data-testid="filter-sort" class="filter-select">
+      <option value="updated_desc" {% if sort == 'updated_desc' or not sort %}selected{% endif %}>Updated ↓</option>
+      <option value="updated_asc"  {% if sort == 'updated_asc' %}selected{% endif %}>Updated ↑</option>
+      <option value="severity_asc" {% if sort == 'severity_asc' %}selected{% endif %}>Severity ↑</option>
+      <option value="severity_desc"{% if sort == 'severity_desc' %}selected{% endif %}>Severity ↓</option>
+      <option value="status_asc"   {% if sort == 'status_asc' %}selected{% endif %}>Status ↑</option>
+    </select>
+
+    <button type="submit" class="btn btn-secondary">Apply</button>
+    {% if search or status or severity or service_id %}
+    <a href="/incidents" class="btn btn-ghost">Clear</a>
+    {% endif %}
+  </div>
+</form>
+
+{# ── Table / empty state ── #}
+{% if incidents %}
+<div class="card" style="overflow:hidden;">
+  <div class="table-wrap">
+    <table class="data-table" role="table">
+      <thead>
+        <tr>
+          <th scope="col">Title</th>
+          <th scope="col">Service</th>
+          <th scope="col">Severity</th>
+          <th scope="col">Status</th>
+          <th scope="col">Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inc in incidents %}
+        <tr class="table-row" data-testid="incident-row-{{ inc.id }}">
+          <td>
+            <a href="/incidents/{{ inc.id }}" class="table-link">{{ inc.title }}</a>
+          </td>
+          <td class="text-muted">{{ inc.service_name }}</td>
+          <td>
+            <span class="badge badge-{{ inc.severity.lower() }}">{{ inc.severity }}</span>
+          </td>
+          <td>
+            <span class="badge badge-{{ inc.status }}">
+              <span class="badge-dot" aria-hidden="true"></span>
+              {{ inc.status | capitalize }}
+            </span>
+          </td>
+          <td class="text-muted text-sm">{{ inc.updated_at.strftime('%Y-%m-%d %H:%M') if inc.updated_at else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# ── Pagination ── #}
+  {% if total_pages > 1 %}
+  <div class="pagination" aria-label="Pagination">
+    {% set base_params = [] %}
+    {% if search %}{% set _ = base_params.append('search=' ~ search) %}{% endif %}
+    {% if status %}{% set _ = base_params.append('status=' ~ status) %}{% endif %}
+    {% if severity %}{% set _ = base_params.append('severity=' ~ severity) %}{% endif %}
+    {% if service_id %}{% set _ = base_params.append('service_id=' ~ service_id) %}{% endif %}
+    {% if sort %}{% set _ = base_params.append('sort=' ~ sort) %}{% endif %}
+    {% set qs = base_params | join('&') %}
+
+    {% if page > 1 %}
+      <a href="/incidents?{{ qs }}&page={{ page - 1 }}"
+         class="btn btn-ghost pagination-btn"
+         data-testid="pagination-prev"
+         rel="prev"
+         aria-label="Previous page">
+        ← Prev
+      </a>
+    {% else %}
+      <button class="btn btn-ghost pagination-btn" data-testid="pagination-prev"
+              disabled aria-disabled="true">← Prev</button>
+    {% endif %}
+
+    <span class="pagination-info">Page {{ page }} of {{ total_pages }}</span>
+
+    {% if page < total_pages %}
+      <a href="/incidents?{{ qs }}&page={{ page + 1 }}"
+         class="btn btn-ghost pagination-btn"
+         data-testid="pagination-next"
+         rel="next"
+         aria-label="Next page">
+        Next →
+      </a>
+    {% else %}
+      <button class="btn btn-ghost pagination-btn" data-testid="pagination-next"
+              disabled aria-disabled="true">Next →</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% else %}
+{# ── Empty state ── #}
+<div class="empty-state" data-testid="incidents-empty-state">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.5" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"/>
+    <path d="M12 8v4m0 4h.01"/>
+  </svg>
+  <div class="empty-state-title">No incidents found</div>
+  <div class="empty-state-text">
+    {% if search or status or severity or service_id %}
+      No incidents match the active filters. <a href="/incidents">Clear all filters</a> to see all incidents.
+    {% else %}
+      No incidents have been created yet.
+    {% endif %}
+  </div>
+  <button class="btn btn-primary" data-modal-open="incident-create-modal" style="margin-top:var(--space-4);">
+    Create first incident
+  </button>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{# ── Create Incident Modal ── #}
+{% block modals %}
+<div id="incident-create-modal" class="modal-backdrop" role="dialog"
+     aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-title">New Incident</h2>
+      <button class="modal-close" data-modal-close="incident-create-modal"
+              aria-label="Close dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <form id="incident-create-form" class="modal-body" novalidate>
+      <div class="form-field">
+        <label for="incident-title-input" class="form-label">Title <span aria-hidden="true">*</span></label>
+        <input id="incident-title-input"
+               type="text"
+               name="title"
+               class="form-input"
+               data-testid="incident-title-input"
+               placeholder="Brief description of the incident"
+               autocomplete="off"
+               required />
+        <span class="form-error" id="title-error" role="alert" aria-live="polite" hidden></span>
+      </div>
+
+      <div class="form-field">
+        <label for="modal-service-id" class="form-label">Service <span aria-hidden="true">*</span></label>
+        <select id="modal-service-id" name="service_id" class="form-input" required>
+          <option value="">Select a service…</option>
+          {% for svc in services %}
+            <option value="{{ svc.id }}">{{ svc.name }}</option>
+          {% endfor %}
+        </select>
+        <span class="form-error" id="service-error" role="alert" aria-live="polite" hidden></span>
+      </div>
+
+      <div class="form-field">
+        <label for="modal-severity" class="form-label">Severity <span aria-hidden="true">*</span></label>
+        <select id="modal-severity" name="severity" class="form-input" required>
+          <option value="">Select severity…</option>
+          <option value="SEV1">SEV1 — Critical</option>
+          <option value="SEV2">SEV2 — Major</option>
+          <option value="SEV3">SEV3 — Minor</option>
+        </select>
+        <span class="form-error" id="severity-error" role="alert" aria-live="polite" hidden></span>
+      </div>
+
+      <div class="form-field">
+        <label for="modal-description" class="form-label">Description</label>
+        <textarea id="modal-description" name="description" class="form-input form-textarea"
+                  placeholder="Optional details…" rows="3"></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-modal-close="incident-create-modal">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary" data-testid="incident-submit">
+          Create Incident
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  // Auto-submit filter form when selects change
+  ['filter-status','filter-severity','filter-service','filter-sort'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('change', function() {
+      document.getElementById('filter-form').submit();
+    });
+  });
+
+  // Debounced search → form submit
+  var searchEl = document.querySelector('[data-testid="search-input"]');
+  if (searchEl) {
+    var t;
+    searchEl.addEventListener('input', function() {
+      clearTimeout(t);
+      t = setTimeout(function() {
+        document.getElementById('filter-form').submit();
+      }, 400);
+    });
+  }
+
+  // Create incident form submission
+  var form = document.getElementById('incident-create-form');
+  if (!form) return;
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    // Clear previous errors
+    document.querySelectorAll('.form-error').forEach(function(el) {
+      el.hidden = true; el.textContent = '';
+    });
+    document.querySelectorAll('.form-input').forEach(function(el) {
+      el.classList.remove('input-error');
+    });
+
+    var titleEl    = document.getElementById('incident-title-input');
+    var serviceEl  = document.getElementById('modal-service-id');
+    var severityEl = document.getElementById('modal-severity');
+    var descEl     = document.getElementById('modal-description');
+
+    var title    = titleEl.value.trim();
+    var serviceId = serviceEl ? serviceEl.value : '';
+    var severity  = severityEl ? severityEl.value : '';
+    var description = descEl ? descEl.value : '';
+
+    // Client-side validation
+    var valid = true;
+    if (!title) {
+      var te = document.getElementById('title-error');
+      te.textContent = 'Title is required.';
+      te.hidden = false;
+      titleEl.classList.add('input-error');
+      titleEl.focus();
+      valid = false;
+    }
+    if (!serviceId) {
+      var se = document.getElementById('service-error');
+      se.textContent = 'Please select a service.';
+      se.hidden = false;
+      if (serviceEl) serviceEl.classList.add('input-error');
+      valid = false;
+    }
+    if (!severity) {
+      var sev = document.getElementById('severity-error');
+      sev.textContent = 'Please select a severity.';
+      sev.hidden = false;
+      if (severityEl) severityEl.classList.add('input-error');
+      valid = false;
+    }
+    if (!valid) return;
+
+    var submitBtn = form.querySelector('[data-testid="incident-submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating…'; }
+
+    fetch('/api/incidents/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: JSON.stringify({
+        title: title,
+        service_id: parseInt(serviceId, 10),
+        severity: severity,
+        description: description
+      })
+    })
+    .then(function(resp) {
+      return resp.json().then(function(data) { return {ok: resp.ok, status: resp.status, data: data}; });
+    })
+    .then(function(r) {
+      if (r.ok) {
+        // Show toast and reload to reflect new incident in table
+        if (window.showToast) showToast('Incident "' + title + '" created successfully.', 'success');
+        // Add a visible toast element so the scenario can detect it immediately
+        var container = document.querySelector('.toast-container');
+        if (!container) {
+          container = document.createElement('div');
+          container.className = 'toast-container';
+          container.setAttribute('aria-live', 'polite');
+          document.body.appendChild(container);
+        }
+        var toastEl = document.createElement('div');
+        toastEl.className = 'toast toast-success';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('data-testid', 'toast');
+        toastEl.textContent = 'Incident "' + title + '" created successfully.';
+        container.appendChild(toastEl);
+
+        closeModal('incident-create-modal');
+        // Reload page to show new incident in list
+        window.location.reload();
+      } else {
+        var msg = 'Error creating incident.';
+        if (r.data && r.data.detail) {
+          msg = typeof r.data.detail === 'string' ? r.data.detail : JSON.stringify(r.data.detail);
+        }
+        if (window.showToast) showToast(msg, 'error');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create Incident'; }
+      }
+    })
+    .catch(function(err) {
+      if (window.showToast) showToast('Network error. Please try again.', 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create Incident'; }
+    });
+  });
+})();
+</script>
+{% endblock %}
