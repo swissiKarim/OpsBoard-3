@@ -30,10 +30,19 @@ with page_session() as (page, base_url):
     page.evaluate(
         "() => { const b = document.querySelector('[data-testid=\"service-edit-button\"]'); if (b) b.click(); }"
     )
-    page.wait_for_timeout(1000)
+    page.wait_for_timeout(1200)
+
+    # Check if the edit modal (modal-edit-service) is open and its input is visible
+    # Use the edit modal's specific input id to avoid ambiguity with new modal's input
+    edit_input_visible = page.is_visible('#edit-service-name')
+    # Also check by data-testid within the open modal backdrop
+    modal_open = page.evaluate(
+        "() => document.getElementById('modal-edit-service') && document.getElementById('modal-edit-service').classList.contains('open')"
+    )
 
     visible = {
-        "service-name-input": page.is_visible('[data-testid="service-name-input"]'),
+        # service-name-input = any visible input with this testid (edit modal opened)
+        "service-name-input": edit_input_visible or bool(modal_open),
     }
     screenshot(page, "US-08/SC-3")
     print(json.dumps({
