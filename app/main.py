@@ -1,13 +1,14 @@
 import datetime
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+from urllib.parse import quote
 
 from app import models  # noqa: F401 — registers all models with Base
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, get_db
 from app.routers import dashboard, incidents, services
 
 # Create all tables at startup
@@ -230,4 +231,187 @@ def incidents_page(request: Request):
         request=request,
         name="stub.html",
         context={"active_nav": "incidents", "page_name": "Incidents"},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Incident detail page  (US-12)
+# ---------------------------------------------------------------------------
+
+# Maps current status → next valid status (open→investigating→resolved)
+_NEXT_STATUS = {
+    models.IncidentStatus.open: "investigating",
+    models.IncidentStatus.investigating: "resolved",
+}
+
+
+@app.get("/incidents/{incident_id}", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
+def incident_detail_page(
+    request: Request,
+    incident_id: int,
+    error: str = "",
+    comment: str = "",
+    db: Session = Depends(get_db),
+):
+    """Render the incident detail page with timeline and status-transition form."""
+    from app.services.incident_service import IncidentService
+    from app.services.service_service import ServiceService
+
+    inc_svc = IncidentService(db)
+    svc_svc = ServiceService(db)
+
+    incident = inc_svc.get(incident_id)
+    service = svc_svc.get(incident.service_id)
+    service_status = svc_svc.get_status(service.id).value
+
+    def _fmt(dt):
+        if dt is None:
+            return "—"
+        return dt.strftime("%Y-%m-%d %H:%M UTC")
+
+    inc_dict = {
+        "id": incident.id,
+        "title": incident.title,
+        "description": incident.description,
+        "severity": incident.severity.value,
+        "status": incident.status.value,
+        "service_id": incident.service_id,
+        "created_at": _fmt(incident.created_at),
+        "updated_at": _fmt(incident.updated_at),
+    }
+
+    timeline = [
+        {
+            "id": e.id,
+            "actor": e.actor,
+            "comment": e.comment,
+            "timestamp": _fmt(e.timestamp),
+            "from_status": e.from_status.value if e.from_status else None,
+            "to_status": e.to_status.value if e.to_status else None,
+        }
+        for e in incident.timeline
+    ]
+
+    next_status = _NEXT_STATUS.get(incident.status, None)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="incident_detail.html",
+        context={
+            "active_nav": "incidents",
+            "incident": inc_dict,
+            "service": {"id": service.id, "name": service.name},
+            "service_status": service_status,
+            "timeline": timeline,
+            "next_status": next_status,
+            "error": error,
+            "submitted_comment": comment,
+        },
+    )
+
+
+def _render_detail_with_error(
+    request: Request,
+    incident_id: int,
+    error: str,
+    submitted_comment: str,
+    db: Session,
+) -> HTMLResponse:
+    """Helper: re-render the incident detail page with an inline error."""
+    from app.services.incident_service import IncidentService
+    from app.services.service_service import ServiceService
+
+    inc_svc = IncidentService(db)
+    svc_svc = ServiceService(db)
+
+    incident = inc_svc.get(incident_id)
+    service = svc_svc.get(incident.service_id)
+    service_status = svc_svc.get_status(service.id).value
+
+    def _fmt(dt):
+        if dt is None:
+            return "—"
+        return dt.strftime("%Y-%m-%d %H:%M UTC")
+
+    inc_dict = {
+        "id": incident.id,
+        "title": incident.title,
+        "description": incident.description,
+        "severity": incident.severity.value,
+        "status": incident.status.value,
+        "service_id": incident.service_id,
+        "created_at": _fmt(incident.created_at),
+        "updated_at": _fmt(incident.updated_at),
+    }
+
+    timeline = [
+        {
+            "id": e.id,
+            "actor": e.actor,
+            "comment": e.comment,
+            "timestamp": _fmt(e.timestamp),
+            "from_status": e.from_status.value if e.from_status else None,
+            "to_status": e.to_status.value if e.to_status else None,
+        }
+        for e in incident.timeline
+    ]
+
+    next_status = _NEXT_STATUS.get(incident.status, None)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="incident_detail.html",
+        context={
+            "active_nav": "incidents",
+            "incident": inc_dict,
+            "service": {"id": service.id, "name": service.name},
+            "service_status": service_status,
+            "timeline": timeline,
+            "next_status": next_status,
+            "error": error,
+            "submitted_comment": submitted_comment,
+        },
+        status_code=422,
+    )
+
+
+@app.post("/incidents/{incident_id}/transition", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
+def incident_transition(
+    request: Request,
+    incident_id: int,
+    comment: str = Form(default=""),
+    to_status: str = Form(default=""),
+    db: Session = Depends(get_db),
+):
+    """Handle status-transition form submission (US-12)."""
+    # Validate comment is provided
+    if not comment or not comment.strip():
+        return _render_detail_with_error(
+            request=request,
+            incident_id=incident_id,
+            error="A comment is required to advance the status.",
+            submitted_comment=comment,
+            db=db,
+        )
+
+    # Perform the transition
+    from app.services.incident_service import IncidentService, InvalidTransitionError
+
+    inc_svc = IncidentService(db)
+    try:
+        inc_svc.change_status(
+            incident_id=incident_id,
+            to_status=to_status,
+            comment=comment.strip(),
+        )
+    except InvalidTransitionError as exc:
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}?error={quote(str(exc))}",
+            status_code=303,
+        )
+
+    toast_msg = quote(f"Status advanced to {to_status}.")
+    return RedirectResponse(
+        url=f"/incidents/{incident_id}?toast={toast_msg}",
+        status_code=303,
     )

@@ -90,6 +90,7 @@ function showToast(message, type = 'success', duration = 4000) {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.setAttribute('role', 'status');
+  toast.setAttribute('data-testid', 'toast');
   toast.textContent = message;
   container.appendChild(toast);
 

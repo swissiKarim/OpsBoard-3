@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}{{ incident.title }}{% endblock %}
+
+{% block page_title %}Incident Detail{% endblock %}
+
+{% block content %}
+<div class="incident-detail">
+
+  {# ── Breadcrumb ── #}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/incidents" class="breadcrumb-link">Incidents</a>
+    <span class="breadcrumb-sep" aria-hidden="true">›</span>
+    <span class="breadcrumb-current">{{ incident.title }}</span>
+  </nav>
+
+  {# ── Header card ── #}
+  <div class="card incident-header-card">
+    <div class="incident-header-top">
+      <div class="incident-header-badges">
+        <span class="badge badge-sev badge-{{ incident.severity | lower }}">{{ incident.severity }}</span>
+        <span class="badge badge-status badge-{{ incident.status | lower }}">{{ incident.status }}</span>
+      </div>
+      <div class="incident-header-meta">
+        <span class="meta-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          Created {{ incident.created_at }}
+        </span>
+        <span class="meta-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+          Updated {{ incident.updated_at }}
+        </span>
+      </div>
+    </div>
+
+    <h1 class="incident-title">{{ incident.title }}</h1>
+
+    <div class="incident-service-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="9" ry="3"/>
+        <path d="M3 5v4c0 1.657 4.03 3 9 3s9-1.343 9-3V5"/>
+        <path d="M3 9v4c0 1.657 4.03 3 9 3s9-1.343 9-3V9"/>
+      </svg>
+      <a href="/services/{{ service.id }}" class="link">{{ service.name }}</a>
+      <span class="badge badge-status badge-{{ service_status | lower }}">{{ service_status }}</span>
+    </div>
+
+    {% if incident.description %}
+    <p class="incident-description">{{ incident.description }}</p>
+    {% endif %}
+  </div>
+
+  <div class="incident-detail-layout">
+
+    {# ── Timeline ── #}
+    <section class="card timeline-card" aria-label="Incident timeline">
+      <h2 class="card-heading">Timeline</h2>
+      <ol class="incident-timeline" data-testid="incident-timeline" aria-label="Timeline entries">
+        {% for entry in timeline %}
+        <li class="timeline-entry">
+          <div class="timeline-dot" aria-hidden="true"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="timeline-actor">{{ entry.actor }}</span>
+              <span class="timeline-time">{{ entry.timestamp }}</span>
+            </div>
+            {% if entry.from_status and entry.to_status and entry.from_status != entry.to_status %}
+            <div class="timeline-transition">
+              <span class="badge badge-status badge-{{ entry.from_status | lower }}">{{ entry.from_status }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                   class="timeline-arrow">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+              </svg>
+              <span class="badge badge-status badge-{{ entry.to_status | lower }}">{{ entry.to_status }}</span>
+            </div>
+            {% endif %}
+            {% if entry.comment %}
+            <p class="timeline-comment">{{ entry.comment }}</p>
+            {% endif %}
+          </div>
+        </li>
+        {% else %}
+        <li class="timeline-empty">No timeline entries yet.</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    {# ── Status transition panel ── #}
+    {% if incident.status != 'resolved' %}
+    <aside class="card transition-card" aria-label="Status transition">
+      <h2 class="card-heading">Advance Status</h2>
+      <p class="transition-hint">
+        Move this incident from
+        <span class="badge badge-status badge-{{ incident.status | lower }}">{{ incident.status }}</span>
+        to
+        <span class="badge badge-status badge-{{ next_status | lower }}">{{ next_status }}</span>
+      </p>
+
+      {# Validation error message #}
+      {% if error %}
+      <div class="form-error-banner" role="alert" data-testid="transition-error">
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="post" action="/incidents/{{ incident.id }}/transition" id="transition-form"
+            novalidate>
+        <div class="form-group">
+          <label for="status-comment-input" class="form-label">
+            Comment <span class="required-mark" aria-hidden="true">*</span>
+            <span class="sr-only">(required)</span>
+          </label>
+          <textarea
+            id="status-comment-input"
+            name="comment"
+            class="form-textarea{% if error %} form-textarea--error{% endif %}"
+            data-testid="status-comment-input"
+            placeholder="Describe what you are doing or found…"
+            rows="4"
+            aria-required="true"
+            aria-describedby="comment-hint{% if error %} comment-error{% endif %}"
+          >{{ submitted_comment or '' }}</textarea>
+          <span id="comment-hint" class="form-hint">Required to advance the status.</span>
+          {% if error %}
+          <span id="comment-error" class="form-field-error" role="alert">{{ error }}</span>
+          {% endif %}
+        </div>
+
+        <input type="hidden" name="to_status" value="{{ next_status }}" />
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          data-testid="status-transition-button"
+          aria-label="Advance status to {{ next_status }}"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+          Mark as {{ next_status }}
+        </button>
+      </form>
+    </aside>
+    {% endif %}
+
+  </div>{# /.incident-detail-layout #}
+
+</div>{# /.incident-detail #}
+
+{# Toast trigger from query param (after redirect) #}
+<script>
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var toast = params.get('toast');
+  if (toast) {
+    document.addEventListener('DOMContentLoaded', function() {
+      window.showToast && window.showToast(decodeURIComponent(toast), 'success');
+    });
+    // Clean up URL
+    var url = new URL(window.location.href);
+    url.searchParams.delete('toast');
+    window.history.replaceState({}, '', url.toString());
+  }
+})();
+</script>
+
+{% endblock %}
