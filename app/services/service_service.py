@@ -64,15 +64,19 @@ class ServiceService:
         page: int = 1,
         search: str | None = None,
         status: "ServiceStatus | None" = None,
+        sort: str = "name",
+        order: str = "asc",
         **filters: Any,
     ) -> dict[str, Any]:
         """Return paginated list of services (BR-05: max 20 per page)."""
         q = self.db.query(Service)
-        # Full-text search on name and description
+        # Full-text search on name, team and description
         if search:
             term = f"%{search}%"
             q = q.filter(
-                (Service.name.ilike(term)) | (Service.description.ilike(term))
+                (Service.name.ilike(term))
+                | (Service.team.ilike(term))
+                | (Service.description.ilike(term))
             )
         # Status filter — derived status is computed, but we can filter by stored status
         if status is not None:
@@ -81,6 +85,13 @@ class ServiceService:
         for field, value in filters.items():
             if value is not None and hasattr(Service, field):
                 q = q.filter(getattr(Service, field) == value)
+        # Sorting
+        _sort_map = {"name": Service.name, "team": Service.team, "status": Service.status}
+        sort_col = _sort_map.get(sort, Service.name)
+        if order == "desc":
+            q = q.order_by(sort_col.desc())
+        else:
+            q = q.order_by(sort_col.asc())
         total = q.count()
         items = q.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
         return {"items": items, "total": total, "page": page, "page_size": PAGE_SIZE}

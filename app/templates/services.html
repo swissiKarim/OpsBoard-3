@@ -4,96 +4,24 @@
 {% block page_title %}Services{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1 class="page-title">Services</h1>
-  <p class="page-subtitle">All monitored services and their current status</p>
-</div>
-
-{# ── Create Service Form ── #}
-<div class="card" style="margin-bottom:var(--space-6);">
-  <div class="card-header">
-    <span class="card-title">Create Service</span>
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-4);">
+  <div>
+    <h1 class="page-title">Services</h1>
+    <p class="page-subtitle">{{ total }} service{{ 's' if total != 1 else '' }} total</p>
   </div>
-  <form id="create-service-form" method="post" action="/services" autocomplete="off"
-        style="padding:var(--space-4) 0 0;">
-    <div class="form-row" style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end;">
-      <div class="form-group" style="flex:2;min-width:180px;">
-        <label for="service-name-input" class="form-label">Service Name <span aria-hidden="true">*</span></label>
-        <input id="service-name-input"
-               name="name"
-               type="text"
-               class="form-input"
-               placeholder="e.g. Auth Service"
-               data-testid="service-name-input"
-               required
-               autocomplete="off" />
-      </div>
-      <div class="form-group" style="flex:2;min-width:180px;">
-        <label for="service-desc-input" class="form-label">Description</label>
-        <input id="service-desc-input"
-               name="description"
-               type="text"
-               class="form-input"
-               placeholder="Optional description"
-               autocomplete="off" />
-      </div>
-      <div class="form-group" style="flex:1;min-width:140px;">
-        <label for="service-team-input" class="form-label">Team</label>
-        <input id="service-team-input"
-               name="team"
-               type="text"
-               class="form-input"
-               placeholder="e.g. Platform"
-               autocomplete="off" />
-      </div>
-      <div class="form-group" style="flex-shrink:0;">
-        <button type="submit"
-                class="btn btn-primary"
-                data-testid="service-submit">
-          Add Service
-        </button>
-      </div>
-    </div>
-  </form>
+  <button class="btn btn-primary"
+          data-testid="new-service-button"
+          data-modal-open="modal-new-service"
+          aria-haspopup="dialog">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    New Service
+  </button>
 </div>
 
-{# ── Filter / Search bar ── #}
-<div class="card" style="margin-bottom: var(--space-16);">
-  <form method="get" action="/services" class="filter-bar" role="search" id="services-filter-form">
-    <div class="filter-bar-search">
-      <label for="services-search" class="sr-only">Search services</label>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-           aria-hidden="true" class="filter-search-icon">
-        <circle cx="11" cy="11" r="8"/>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <input id="services-search"
-             type="search"
-             name="q"
-             placeholder="Search services…"
-             autocomplete="off"
-             data-testid="search-input"
-             value="{{ q or '' }}" />
-    </div>
-
-    <div class="filter-bar-controls">
-      <label for="filter-status-select" class="sr-only">Filter by status</label>
-      <select id="filter-status-select"
-              name="status"
-              data-testid="filter-status"
-              onchange="document.getElementById('services-filter-form').submit()">
-        <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
-        <option value="operational" {% if status_filter == 'operational' %}selected{% endif %}>Operational</option>
-        <option value="degraded"    {% if status_filter == 'degraded'    %}selected{% endif %}>Degraded</option>
-        <option value="outage"      {% if status_filter == 'outage'      %}selected{% endif %}>Outage</option>
-      </select>
-      <noscript><button type="submit" class="btn btn-secondary">Apply</button></noscript>
-    </div>
-  </form>
-</div>
-
-{# ── Skeleton loaders (shown while JS loads, hidden once content ready) ── #}
+{# ── Skeleton loaders (hidden; shown via JS while content loads) ── #}
 <div id="services-skeleton" class="skeleton-list" aria-hidden="true" style="display:none;">
   {% for _ in range(3) %}
   <div class="card skeleton-card" style="margin-bottom:var(--space-3);padding:var(--space-4);">
@@ -103,15 +31,111 @@
   {% endfor %}
 </div>
 
-{# ── Services table ── #}
-<div class="card">
-  {% if services %}
-    <table class="data-table" role="table">
+{# ── Filter / Search bar ── #}
+<form id="filter-form" method="get" action="/services"
+      style="display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-6);align-items:flex-end;">
+
+  <div class="form-group" style="flex:1;min-width:180px;">
+    <label for="svc-search-input">Search</label>
+    <div style="position:relative;">
+      <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--color-text-subtle);pointer-events:none;"
+           viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input id="svc-search-input"
+             type="search"
+             name="search"
+             value="{{ search or '' }}"
+             placeholder="Search name or team…"
+             autocomplete="off"
+             data-testid="search-input"
+             style="padding-left:34px;"
+             aria-label="Search services by name or team" />
+    </div>
+  </div>
+
+  <div class="form-group" style="min-width:160px;">
+    <label for="svc-filter-status">Status</label>
+    <select id="svc-filter-status"
+            name="status"
+            data-testid="filter-status"
+            aria-label="Filter by status">
+      <option value="" {% if not status %}selected{% endif %}>All statuses</option>
+      <option value="operational" {% if status == 'operational' %}selected{% endif %}>Operational</option>
+      <option value="degraded"    {% if status == 'degraded'    %}selected{% endif %}>Degraded</option>
+      <option value="outage"      {% if status == 'outage'      %}selected{% endif %}>Outage</option>
+    </select>
+  </div>
+
+  <div class="form-group" style="min-width:140px;">
+    <label for="svc-sort">Sort by</label>
+    <select id="svc-sort" name="sort" aria-label="Sort column">
+      <option value="name"   {% if sort == 'name'   %}selected{% endif %}>Name</option>
+      <option value="team"   {% if sort == 'team'   %}selected{% endif %}>Team</option>
+      <option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option>
+    </select>
+  </div>
+
+  <div class="form-group" style="min-width:120px;">
+    <label for="svc-order">Order</label>
+    <select id="svc-order" name="order" aria-label="Sort order">
+      <option value="asc"  {% if order == 'asc'  %}selected{% endif %}>A → Z</option>
+      <option value="desc" {% if order == 'desc' %}selected{% endif %}>Z → A</option>
+    </select>
+  </div>
+
+  {# keep page=1 when filters change #}
+  <input type="hidden" name="page" value="1" />
+
+  <div style="display:flex;gap:var(--space-2);align-items:flex-end;">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a href="/services" class="btn btn-ghost">Reset</a>
+  </div>
+</form>
+
+{# ── Table ── #}
+{% if services %}
+<div class="card" style="padding:0;overflow:hidden;">
+
+  {# Desktop table #}
+  <div class="table-wrap" style="border:none;border-radius:0;">
+    <table>
       <thead>
         <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Team</th>
-          <th scope="col">Status</th>
+          <th scope="col">
+            <a href="/services?{{ url_params }}&sort=name&order={{ 'desc' if sort=='name' and order=='asc' else 'asc' }}"
+               style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              Name
+              {% if sort == 'name' %}
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                  {% if order == 'asc' %}<path d="M5 2l4 6H1z"/>{% else %}<path d="M5 8l4-6H1z"/>{% endif %}
+                </svg>
+              {% endif %}
+            </a>
+          </th>
+          <th scope="col">
+            <a href="/services?{{ url_params }}&sort=team&order={{ 'desc' if sort=='team' and order=='asc' else 'asc' }}"
+               style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              Team
+              {% if sort == 'team' %}
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                  {% if order == 'asc' %}<path d="M5 2l4 6H1z"/>{% else %}<path d="M5 8l4-6H1z"/>{% endif %}
+                </svg>
+              {% endif %}
+            </a>
+          </th>
+          <th scope="col">
+            <a href="/services?{{ url_params }}&sort=status&order={{ 'desc' if sort=='status' and order=='asc' else 'asc' }}"
+               style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              Status
+              {% if sort == 'status' %}
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                  {% if order == 'asc' %}<path d="M5 2l4 6H1z"/>{% else %}<path d="M5 8l4-6H1z"/>{% endif %}
+                </svg>
+              {% endif %}
+            </a>
+          </th>
           <th scope="col">Description</th>
           <th scope="col"><span class="sr-only">Actions</span></th>
         </tr>
@@ -120,19 +144,34 @@
         {% for svc in services %}
         <tr>
           <td style="font-weight:600;">{{ svc.name }}</td>
-          <td>{{ svc.team or '—' }}</td>
+          <td style="color:var(--color-text-muted);">{{ svc.team or '—' }}</td>
           <td>
             <span class="badge badge-{{ svc.status }}">
               <span class="badge-dot" aria-hidden="true"></span>
-              {{ svc.status|capitalize }}
+              {{ svc.status | capitalize }}
             </span>
           </td>
-          <td class="text-muted">{{ svc.description or '—' }}</td>
-          <td style="text-align:right;">
-            <button class="btn btn-ghost btn-sm"
-                    data-testid="service-delete-{{ svc.id }}"
-                    onclick="deleteService({{ svc.id }}, '{{ svc.name|replace("'", "\\'") }}')"
-                    style="color:var(--color-outage);">
+          <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-muted);">
+            {{ svc.description or '—' }}
+          </td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-ghost"
+                    style="padding:4px 10px;font-size:var(--text-xs);"
+                    data-testid="service-edit-button"
+                    data-modal-open="modal-edit-service"
+                    data-svc-id="{{ svc.id }}"
+                    data-svc-name="{{ svc.name }}"
+                    data-svc-team="{{ svc.team or '' }}"
+                    data-svc-desc="{{ svc.description or '' }}"
+                    aria-label="Edit {{ svc.name }}">
+              Edit
+            </button>
+            <button class="btn btn-ghost"
+                    style="padding:4px 10px;font-size:var(--text-xs);color:var(--color-outage);"
+                    data-testid="service-delete-button"
+                    data-svc-id="{{ svc.id }}"
+                    data-svc-name="{{ svc.name }}"
+                    aria-label="Delete {{ svc.name }}">
               Delete
             </button>
           </td>
@@ -140,162 +179,312 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
 
-    {# Mobile cards #}
-    <div class="mobile-cards">
-      {% for svc in services %}
-      <div class="mobile-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2);">
-          <span style="font-weight:600;">{{ svc.name }}</span>
-          <span class="badge badge-{{ svc.status }}">
-            <span class="badge-dot" aria-hidden="true"></span>
-            {{ svc.status|capitalize }}
-          </span>
-        </div>
-        {% if svc.team %}<div style="font-size:var(--text-xs);color:var(--color-text-muted);">{{ svc.team }}</div>{% endif %}
-        {% if svc.description %}<div style="font-size:var(--text-sm);margin-top:var(--space-1);">{{ svc.description }}</div>{% endif %}
+  {# Mobile cards #}
+  <div class="mobile-cards" style="padding:var(--space-4);">
+    {% for svc in services %}
+    <div class="mobile-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-2);">
+        <span style="font-weight:600;">{{ svc.name }}</span>
+        <span class="badge badge-{{ svc.status }}">
+          <span class="badge-dot" aria-hidden="true"></span>
+          {{ svc.status | capitalize }}
+        </span>
       </div>
-      {% endfor %}
+      {% if svc.team %}
+        <div style="font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-1);">{{ svc.team }}</div>
+      {% endif %}
+      {% if svc.description %}
+        <div style="font-size:var(--text-sm);color:var(--color-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ svc.description }}</div>
+      {% endif %}
+      <div style="margin-top:var(--space-3);display:flex;gap:var(--space-2);">
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:var(--text-xs);"
+                data-testid="service-edit-button"
+                data-modal-open="modal-edit-service"
+                data-svc-id="{{ svc.id }}"
+                data-svc-name="{{ svc.name }}"
+                data-svc-team="{{ svc.team or '' }}"
+                data-svc-desc="{{ svc.description or '' }}"
+                aria-label="Edit {{ svc.name }}">Edit</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:var(--text-xs);color:var(--color-outage);"
+                data-testid="service-delete-button"
+                data-svc-id="{{ svc.id }}"
+                data-svc-name="{{ svc.name }}"
+                aria-label="Delete {{ svc.name }}">Delete</button>
+      </div>
     </div>
+    {% endfor %}
+  </div>
 
-  {% else %}
-    <div class="empty-state" data-testid="empty-state">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.5" aria-hidden="true">
-        <ellipse cx="12" cy="5" rx="9" ry="3"/>
-        <path d="M3 5v4c0 1.657 4.03 3 9 3s9-1.343 9-3V5"/>
-        <path d="M3 9v4c0 1.657 4.03 3 9 3s9-1.343 9-3V9"/>
-        <path d="M3 13v4c0 1.657 4.03 3 9 3s9-1.343 9-3v-4"/>
-      </svg>
-      <div class="empty-state-title">
-        {% if q %}No services match "{{ q }}"{% elif status_filter %}No services found{% else %}No services yet{% endif %}
-      </div>
-      <div class="empty-state-text">
-        {% if q %}Try a different search term or clear the filter.
-        {% elif status_filter %}No services match your current filters.
-        {% else %}Create your first service using the form above.{% endif %}
-      </div>
-    </div>
-  {% endif %}
 </div>
+
+{% else %}
+{# ── Empty state ── #}
+<div class="empty-state" data-testid="empty-state">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.5" aria-hidden="true">
+    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+    <path d="M3 5v4c0 1.657 4.03 3 9 3s9-1.343 9-3V5"/>
+    <path d="M3 9v4c0 1.657 4.03 3 9 3s9-1.343 9-3V9"/>
+    <path d="M3 13v4c0 1.657 4.03 3 9 3s9-1.343 9-3v-4"/>
+  </svg>
+  <div class="empty-state-title">
+    No services found
+  </div>
+  <div class="empty-state-text">
+    {% if search %}No services match "{{ search }}". Try a different search term or clear the filter.
+    {% elif status %}No services match the selected status filter.
+    {% else %}Create your first service using the New Service button above.
+    {% endif %}
+  </div>
+  <a href="/services" class="btn btn-ghost" style="margin-top:var(--space-4);">Clear filters</a>
+</div>
+{% endif %}
 
 {# ── Pagination ── #}
 {% if total_pages > 1 %}
-<nav class="pagination" aria-label="Services pagination">
-  {% if page > 1 %}
-    <a href="/services?page={{ page - 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
-       class="btn btn-secondary pagination-btn"
-       data-testid="pagination-prev"
-       aria-label="Previous page">
-      ← Previous
-    </a>
-  {% else %}
-    <span class="btn btn-secondary pagination-btn pagination-disabled"
-          data-testid="pagination-prev"
-          aria-disabled="true">← Previous</span>
-  {% endif %}
+<nav class="pagination" aria-label="Page navigation"
+     style="display:flex;align-items:center;justify-content:space-between;margin-top:var(--space-6);">
+  <div style="font-size:var(--text-sm);color:var(--color-text-muted);">
+    Page {{ page }} of {{ total_pages }} &mdash; {{ total }} service{{ 's' if total != 1 else '' }}
+  </div>
+  <div style="display:flex;gap:var(--space-2);">
+    {% if page > 1 %}
+      <a href="/services?{{ url_params }}&page={{ page - 1 }}"
+         class="btn btn-ghost"
+         data-testid="pagination-prev"
+         aria-label="Previous page">← Previous</a>
+    {% else %}
+      <span class="btn btn-ghost"
+            data-testid="pagination-prev"
+            aria-disabled="true"
+            style="opacity:.4;cursor:default;pointer-events:none;">← Previous</span>
+    {% endif %}
 
-  <span class="pagination-info" aria-live="polite">
-    Page {{ page }} of {{ total_pages }}
-  </span>
-
-  {% if page < total_pages %}
-    <a href="/services?page={{ page + 1 }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
-       class="btn btn-secondary pagination-btn"
-       data-testid="pagination-next"
-       aria-label="Next page">
-      Next →
-    </a>
-  {% else %}
-    <span class="btn btn-secondary pagination-btn pagination-disabled"
-          data-testid="pagination-next"
-          aria-disabled="true">Next →</span>
-  {% endif %}
+    {% if page < total_pages %}
+      <a href="/services?{{ url_params }}&page={{ page + 1 }}"
+         class="btn btn-ghost"
+         data-testid="pagination-next"
+         aria-label="Next page">Next →</a>
+    {% else %}
+      <span class="btn btn-ghost"
+            data-testid="pagination-next"
+            aria-disabled="true"
+            style="opacity:.4;cursor:default;pointer-events:none;">Next →</span>
+    {% endif %}
+  </div>
 </nav>
 {% endif %}
+
+{# ── New Service Modal ── #}
+<div id="modal-new-service" class="modal-backdrop" role="dialog"
+     aria-modal="true" aria-labelledby="modal-new-service-title">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-new-service-title">New Service</h2>
+      <button class="modal-close" data-modal-close="modal-new-service"
+              aria-label="Close dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <form id="form-new-service" novalidate>
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="new-service-name">Name <span aria-hidden="true" style="color:var(--color-outage);">*</span></label>
+        <input id="new-service-name" type="text" name="name" required
+               data-testid="service-name-input"
+               placeholder="e.g. Auth Service"
+               autocomplete="off" />
+        <span id="new-service-name-error" class="form-error" style="display:none;" aria-live="polite"></span>
+      </div>
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="new-service-team">Team</label>
+        <input id="new-service-team" type="text" name="team"
+               data-testid="service-team-input"
+               placeholder="e.g. platform"
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="margin-bottom:var(--space-6);">
+        <label for="new-service-desc">Description</label>
+        <textarea id="new-service-desc" name="description" rows="3"
+                  placeholder="Optional description…"></textarea>
+      </div>
+      <div style="display:flex;gap:var(--space-3);justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost" data-modal-close="modal-new-service">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-testid="service-submit">Create Service</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Edit Service Modal #}
+<div id="modal-edit-service" class="modal-backdrop" role="dialog"
+     aria-modal="true" aria-labelledby="modal-edit-service-title">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-edit-service-title">Edit Service</h2>
+      <button class="modal-close" data-modal-close="modal-edit-service"
+              aria-label="Close dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <form id="form-edit-service" novalidate>
+      <input type="hidden" id="edit-service-id" name="id" value="" />
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="edit-service-name">Name <span aria-hidden="true" style="color:var(--color-outage);">*</span></label>
+        <input id="edit-service-name" type="text" name="name" required
+               data-testid="service-name-input"
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label for="edit-service-team">Team</label>
+        <input id="edit-service-team" type="text" name="team"
+               data-testid="service-team-input"
+               autocomplete="off" />
+      </div>
+      <div class="form-group" style="margin-bottom:var(--space-6);">
+        <label for="edit-service-desc">Description</label>
+        <textarea id="edit-service-desc" name="description" rows="3"></textarea>
+      </div>
+      <div style="display:flex;gap:var(--space-3);justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost" data-modal-close="modal-edit-service">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-testid="service-submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-// ── Service form: submit via fetch, show toast ──────────────────────────────
-document.addEventListener('DOMContentLoaded', function () {
-  const form = document.getElementById('create-service-form');
-  if (!form) return;
-
-  form.addEventListener('submit', async function (e) {
-    e.preventDefault();
-    const nameInput = form.querySelector('[data-testid="service-name-input"]');
-    const submitBtn = form.querySelector('[data-testid="service-submit"]');
-    const name = nameInput ? nameInput.value.trim() : '';
-    const description = (form.querySelector('[name="description"]') || {}).value || '';
-    const team = (form.querySelector('[name="team"]') || {}).value || '';
-
-    if (!name) {
-      window.showToast('Service name is required.', 'error');
-      return;
-    }
-
-    submitBtn && (submitBtn.disabled = true);
-    try {
-      const resp = await fetch('/api/services/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description, team }),
-      });
-      if (resp.ok) {
-        window.showToast('Service "' + name + '" created successfully.', 'success');
-        form.reset();
-        setTimeout(() => window.location.reload(), 800);
-      } else {
-        const data = await resp.json().catch(() => ({}));
-        const msg = (data.detail && typeof data.detail === 'string')
-          ? data.detail
-          : 'Failed to create service.';
-        window.showToast(msg, 'error');
-      }
-    } catch (err) {
-      window.showToast('Network error — could not create service.', 'error');
-    } finally {
-      submitBtn && (submitBtn.disabled = false);
-    }
-  });
-});
-
-// ── Delete service ──────────────────────────────────────────────────────────
-async function deleteService(id, name) {
-  if (!confirm('Delete service "' + name + '"? This cannot be undone.')) return;
-  try {
-    const resp = await fetch('/api/services/' + id, { method: 'DELETE' });
-    if (resp.ok || resp.status === 204) {
-      window.showToast('Service "' + name + '" deleted.', 'success');
-      setTimeout(() => window.location.reload(), 800);
-    } else {
-      window.showToast('Failed to delete service.', 'error');
-    }
-  } catch (err) {
-    window.showToast('Network error — could not delete service.', 'error');
-  }
-}
-
-// ── Search: update URL on input ──────────────────────────────────────────
 (function () {
-  var searchInput = document.querySelector('[data-testid="search-input"]');
-  if (!searchInput) return;
+  "use strict";
 
-  searchInput.addEventListener('input', function () {
-    var params = new URLSearchParams(window.location.search);
-    var val = searchInput.value;
-    if (val) {
-      params.set('q', val);
-    } else {
-      params.delete('q');
+  // ── Auto-submit filter form on select change ────────────────
+  const form = document.getElementById('filter-form');
+  if (form) {
+    form.querySelectorAll('select').forEach(sel => {
+      sel.addEventListener('change', () => form.submit());
+    });
+    // Debounced submit on search input
+    const searchInput = form.querySelector('[data-testid="search-input"]');
+    if (searchInput) {
+      let timer;
+      searchInput.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => form.submit(), 400);
+      });
     }
-    params.delete('page');
-    var qs = params.toString();
-    var newURL = window.location.pathname + (qs ? '?' + qs : '');
-    history.replaceState(null, '', newURL);
+  }
+
+  // ── Create Service ──────────────────────────────────────────
+  const newForm = document.getElementById('form-new-service');
+  if (newForm) {
+    newForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameInput = newForm.querySelector('[name="name"]');
+      const errEl = document.getElementById('new-service-name-error');
+      errEl.style.display = 'none';
+
+      const payload = {
+        name: nameInput.value.trim(),
+        team: (newForm.querySelector('[name="team"]').value || '').trim(),
+        description: (newForm.querySelector('[name="description"]').value || '').trim(),
+      };
+
+      try {
+        const res = await fetch('/api/services/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          closeModal('modal-new-service');
+          window.showToast('Service created successfully', 'success');
+          setTimeout(() => window.location.reload(), 800);
+        } else {
+          const data = await res.json();
+          const msg = (data.detail && Array.isArray(data.detail))
+            ? data.detail.map(d => d.msg).join(', ')
+            : (data.detail || 'Validation error');
+          errEl.textContent = msg;
+          errEl.style.display = 'block';
+          nameInput.focus();
+        }
+      } catch {
+        errEl.textContent = 'Network error — please try again.';
+        errEl.style.display = 'block';
+      }
+    });
+  }
+
+  // ── Populate Edit Modal ─────────────────────────────────────
+  document.querySelectorAll('[data-modal-open="modal-edit-service"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('edit-service-id').value  = btn.dataset.svcId  || '';
+      document.getElementById('edit-service-name').value = btn.dataset.svcName || '';
+      document.getElementById('edit-service-team').value = btn.dataset.svcTeam || '';
+      document.getElementById('edit-service-desc').value = btn.dataset.svcDesc || '';
+    });
   });
+
+  // ── Edit Service ────────────────────────────────────────────
+  const editForm = document.getElementById('form-edit-service');
+  if (editForm) {
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-service-id').value;
+      const payload = {
+        name: document.getElementById('edit-service-name').value.trim(),
+        team: document.getElementById('edit-service-team').value.trim(),
+        description: document.getElementById('edit-service-desc').value.trim(),
+      };
+      try {
+        const res = await fetch(`/api/services/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          closeModal('modal-edit-service');
+          window.showToast('Service updated', 'success');
+          setTimeout(() => window.location.reload(), 800);
+        } else {
+          window.showToast('Failed to update service', 'error');
+        }
+      } catch {
+        window.showToast('Network error', 'error');
+      }
+    });
+  }
+
+  // ── Delete Service ──────────────────────────────────────────
+  document.querySelectorAll('[data-testid="service-delete-button"]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id   = btn.dataset.svcId;
+      const name = btn.dataset.svcName || 'this service';
+      if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+      try {
+        const res = await fetch(`/api/services/${id}`, { method: 'DELETE' });
+        if (res.ok || res.status === 204) {
+          window.showToast(`"${name}" deleted`, 'success');
+          setTimeout(() => window.location.reload(), 800);
+        } else {
+          window.showToast('Failed to delete service', 'error');
+        }
+      } catch {
+        window.showToast('Network error', 'error');
+      }
+    });
+  });
+
 })();
 </script>
 {% endblock %}

@@ -27,4 +27,4 @@ addopts = "--tb=short -q"
 
 [tool.ruff]
 line-length = 100
-exclude = [".deps", ".venv", "__pycache__"]
+exclude = [".deps", ".venv", "__pycache__", ".git"]
