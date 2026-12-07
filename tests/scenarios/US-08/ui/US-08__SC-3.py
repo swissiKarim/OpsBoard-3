@@ -3,10 +3,15 @@ from asb_ui import page_session, screenshot
 import json
 import os
 import urllib.request
+from urllib.parse import urlparse
 
 with page_session() as (page, base_url):
+    parsed = urlparse(base_url)
+    root = f"{parsed.scheme}://{parsed.netloc}"
+    services_url = root + "/services"
+
     # Seed a service so edit button is present
-    api_base = os.environ.get("ASB_SVC_WEB_URL", base_url).rstrip("/")
+    api_base = os.environ.get("ASB_SVC_WEB_URL", root).rstrip("/")
     try:
         req = urllib.request.Request(
             api_base + "/api/services/",
@@ -18,7 +23,7 @@ with page_session() as (page, base_url):
     except Exception:
         pass
 
-    page.goto(base_url + "/services", wait_until="domcontentloaded", timeout=30000)
+    page.goto(services_url, wait_until="domcontentloaded", timeout=30000)
     page.wait_for_timeout(1500)
 
     # Click first edit button via JS
