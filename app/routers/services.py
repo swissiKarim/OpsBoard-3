@@ -8,7 +8,7 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Service as _Service, ServiceStatus
+from app.models import Service as _Service
 from app.services.service_service import ServiceService
 
 router = APIRouter(prefix="/api/services", tags=["services"])
