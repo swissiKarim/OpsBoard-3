@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Services{% endblock %}
+{% block page_title %}Services{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Services</h1>
+  <p class="page-subtitle">All monitored services and their current status</p>
+</div>
+
+{# ── Filter / Search bar ── #}
+<div class="card" style="margin-bottom: var(--space-16);">
+  <form method="get" action="/services" class="filter-bar" role="search">
+    <div class="filter-bar-search">
+      <label for="services-search" class="sr-only">Search services</label>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true" class="filter-search-icon">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input id="services-search"
+             type="search"
+             name="search"
+             placeholder="Search services…"
+             autocomplete="off"
+             data-testid="search-input"
+             value="{{ search or '' }}"
+             oninput="this.form.submit()" />
+    </div>
+
+    <div class="filter-bar-controls">
+      <label for="filter-status-select" class="sr-only">Filter by status</label>
+      <select id="filter-status-select"
+              name="status"
+              data-testid="filter-status"
+              onchange="this.form.submit()">
+        <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
+        <option value="operational" {% if status_filter == 'operational' %}selected{% endif %}>Operational</option>
+        <option value="degraded"    {% if status_filter == 'degraded'    %}selected{% endif %}>Degraded</option>
+        <option value="outage"      {% if status_filter == 'outage'      %}selected{% endif %}>Outage</option>
+      </select>
+      <noscript><button type="submit" class="btn btn-secondary">Apply</button></noscript>
+    </div>
+  </form>
+</div>
+
+{# ── Services table ── #}
+<div class="card">
+  {% if services %}
+    <table class="data-table" role="table">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Team</th>
+          <th scope="col">Status</th>
+          <th scope="col">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for svc in services %}
+        <tr>
+          <td><a href="/services/{{ svc.id }}" class="link-primary">{{ svc.name }}</a></td>
+          <td>{{ svc.team or '—' }}</td>
+          <td>
+            <span class="badge badge-{{ svc.status }}">
+              <span class="badge-dot" aria-hidden="true"></span>
+              {{ svc.status|capitalize }}
+            </span>
+          </td>
+          <td class="text-muted">{{ svc.description or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="9" ry="3"/>
+        <path d="M3 5v4c0 1.657 4.03 3 9 3s9-1.343 9-3V5"/>
+        <path d="M3 9v4c0 1.657 4.03 3 9 3s9-1.343 9-3V9"/>
+        <path d="M3 13v4c0 1.657 4.03 3 9 3s9-1.343 9-3v-4"/>
+      </svg>
+      <div class="empty-state-title">No services found</div>
+      <div class="empty-state-text">
+        {% if search or status_filter %}
+          No services match your current filters.
+        {% else %}
+          No services have been added yet.
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+{# ── Pagination ── #}
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Services pagination">
+  {% if page > 1 %}
+    <a href="/services?page={{ page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+       class="btn btn-secondary pagination-btn"
+       data-testid="pagination-prev"
+       aria-label="Previous page">
+      ← Previous
+    </a>
+  {% else %}
+    <span class="btn btn-secondary pagination-btn pagination-disabled"
+          data-testid="pagination-prev"
+          aria-disabled="true">← Previous</span>
+  {% endif %}
+
+  <span class="pagination-info" aria-live="polite">
+    Page {{ page }} of {{ total_pages }}
+  </span>
+
+  {% if page < total_pages %}
+    <a href="/services?page={{ page + 1 }}{% if search %}&search={{ search }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+       class="btn btn-secondary pagination-btn"
+       data-testid="pagination-next"
+       aria-label="Next page">
+      Next →
+    </a>
+  {% else %}
+    <span class="btn btn-secondary pagination-btn pagination-disabled"
+          data-testid="pagination-next"
+          aria-disabled="true">Next →</span>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% endblock %}

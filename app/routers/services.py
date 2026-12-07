@@ -8,7 +8,7 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import ServiceStatus
+from app.models import Service as _Service, ServiceStatus
 from app.services.service_service import ServiceService
 
 router = APIRouter(prefix="/api/services", tags=["services"])
@@ -52,10 +52,24 @@ def list_services(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     svc_svc = ServiceService(db)
-    status_enum = ServiceStatus(status) if status else None
-    result = svc_svc.list(page=page, search=search, status=status_enum)
-    result["items"] = [svc_svc.to_dict(s) for s in result["items"]]
-    return result
+    # Fetch all (search handled in Python so derived status is available)
+    q = db.query(_Service)
+    if search:
+        like = f"%{search}%"
+        q = q.filter(
+            _Service.name.ilike(like)
+            | _Service.description.ilike(like)
+            | _Service.team.ilike(like)
+        )
+    all_svcs = q.all()
+    all_dicts = [svc_svc.to_dict(s) for s in all_svcs]
+    if status:
+        all_dicts = [s for s in all_dicts if s["status"] == status]
+    page_size = 20
+    total = len(all_dicts)
+    start = (page - 1) * page_size
+    items = all_dicts[start : start + page_size]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @router.get("/{service_id}")

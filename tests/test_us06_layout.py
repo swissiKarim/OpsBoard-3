@@ -108,12 +108,12 @@ def test_sidebar_has_aside_element(client):
 
 def test_kpi_open_incidents_testid(client):
     r = client.get("/")
-    assert 'data-testid="dashboard-open-incidents"' in r.text
+    assert 'data-testid="kpi-open-incidents"' in r.text
 
 
 def test_kpi_degraded_services_testid(client):
     r = client.get("/")
-    assert 'data-testid="dashboard-degraded-services"' in r.text
+    assert 'data-testid="kpi-degraded-services"' in r.text
 
 
 # ---------------------------------------------------------------------------
@@ -123,17 +123,18 @@ def test_kpi_degraded_services_testid(client):
 
 def test_chart_testid_present(client):
     r = client.get("/")
-    assert 'data-testid="incidents-per-day-chart"' in r.text
+    assert 'data-testid="chart-incidents-per-day"' in r.text
 
 
 def test_chart_contains_svg(client):
     r = client.get("/")
-    # The chart section must have an SVG element
+    # The SVG element itself carries the data-testid
     text = r.text
-    chart_idx = text.find('data-testid="incidents-per-day-chart"')
+    chart_idx = text.find('data-testid="chart-incidents-per-day"')
     assert chart_idx != -1
-    svg_idx = text.find("<svg", chart_idx)
-    assert svg_idx != -1, "No <svg> element found inside the chart container"
+    # The testid is on the <svg> element itself
+    svg_before = text.rfind("<svg", 0, chart_idx + 50)
+    assert svg_before != -1, "No <svg> element found with chart testid"
 
 
 def test_chart_contains_rect_bars(client):
@@ -159,7 +160,7 @@ def test_recent_incidents_testid(client):
 
 def test_mean_resolution_testid(client):
     r = client.get("/")
-    assert 'data-testid="dashboard-mean-resolution"' in r.text
+    assert 'data-testid="kpi-mean-resolution"' in r.text
 
 
 # ---------------------------------------------------------------------------

@@ -12,19 +12,19 @@
 {# ── KPI Cards ── #}
 <div class="kpi-grid">
 
-  <div class="kpi-card" data-testid="dashboard-open-incidents">
+  <div class="kpi-card" data-testid="kpi-open-incidents">
     <div class="kpi-label">Open Incidents</div>
     <div class="kpi-value">{{ open_incidents }}</div>
     <div class="kpi-subtext">Currently active</div>
   </div>
 
-  <div class="kpi-card" data-testid="dashboard-degraded-services">
+  <div class="kpi-card" data-testid="kpi-degraded-services">
     <div class="kpi-label">Degraded / Outage Services</div>
     <div class="kpi-value">{{ degraded_services }}</div>
     <div class="kpi-subtext">Degraded or outage</div>
   </div>
 
-  <div class="kpi-card" data-testid="dashboard-mean-resolution">
+  <div class="kpi-card" data-testid="kpi-mean-resolution">
     <div class="kpi-label">Mean Resolution Time</div>
     <div class="kpi-value">
       {% if mean_resolution_hours is not none %}
@@ -46,7 +46,7 @@
     <div class="card-header">
       <span class="card-title">Incidents per Day — Last 14 Days</span>
     </div>
-    <div class="chart-container" data-testid="incidents-per-day-chart">
+    <div class="chart-container">
       {# Inline SVG bar chart — no chart library #}
       {% set chart_width = 480 %}
       {% set chart_height = 160 %}
@@ -60,6 +60,7 @@
       <svg viewBox="0 0 {{ chart_width }} {{ chart_height }}"
            xmlns="http://www.w3.org/2000/svg"
            role="img"
+           data-testid="chart-incidents-per-day"
            aria-label="Bar chart: incidents per day over the last 14 days">
         <title>Incidents per day, last 14 days</title>
 
