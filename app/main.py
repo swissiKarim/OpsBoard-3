@@ -1,13 +1,13 @@
 import datetime
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401 — registers all models with Base
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, get_db
 from app.routers import dashboard, incidents, services
 
 # Create all tables at startup
@@ -164,69 +164,65 @@ def dashboard(request: Request):
 def services_page(
     request: Request,
     page: int = 1,
-    search: str = "",
-    status: str = "",
-    q: str | None = None,
+    search: str | None = None,
+    status: str | None = None,
+    sort: str = "name",
+    order: str = "asc",
+    db: Session = Depends(get_db),
 ):
-    """Services list page with search, status filter and pagination."""
-    db = SessionLocal()
-    try:
-        from app.services.service_service import ServiceService as _SvcSvc
-        svc_svc = _SvcSvc(db)
+    """Services list page with search, filter, sort and pagination."""
+    from app.services.service_service import ServiceService
+    from app.models import ServiceStatus as SvcStatus
+    from urllib.parse import urlencode
 
-        # q parameter takes precedence over search for compatibility
-        search_term = q if q is not None else search
+    svc_svc = ServiceService(db)
+    status_enum = None
+    if status and status in (s.value for s in SvcStatus):
+        status_enum = SvcStatus(status)
+    elif status:
+        status = None  # ignore invalid value
 
-        PAGE_SIZE = 20
-        query = db.query(models.Service)
+    result = svc_svc.list(
+        page=page,
+        search=search,
+        status=status_enum,
+        sort=sort,
+        order=order,
+    )
 
-        if search_term:
-            like = f"%{search_term}%"
-            query = query.filter(
-                models.Service.name.ilike(like)
-                | models.Service.description.ilike(like)
-                | models.Service.team.ilike(like)
-            )
+    # Build serialised services with derived status
+    services = [svc_svc.to_dict(s) for s in result["items"]]
 
-        all_svcs = query.all()
+    total = result["total"]
+    page_size = result["page_size"]
+    total_pages = max(1, (total + page_size - 1) // page_size)
 
-        # Derive status for each service, then filter
-        def _svc_dict(svc):
-            return {
-                "id": svc.id,
-                "name": svc.name,
-                "description": svc.description,
-                "team": svc.team,
-                "status": svc_svc.get_status(svc.id).value,
-            }
+    # Build URL params string (page excluded; added per link)
+    params: dict = {}
+    if search:
+        params["search"] = search
+    if status:
+        params["status"] = status
+    params["sort"] = sort
+    params["order"] = order
+    url_params = urlencode(params)
 
-        all_dicts = [_svc_dict(s) for s in all_svcs]
-
-        if status:
-            all_dicts = [s for s in all_dicts if s["status"] == status]
-
-        total = len(all_dicts)
-        total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
-        page = max(1, min(page, total_pages))
-        start = (page - 1) * PAGE_SIZE
-        services_page_items = all_dicts[start: start + PAGE_SIZE]
-
-        return templates.TemplateResponse(
-            request=request,
-            name="services.html",
-            context={
-                "active_nav": "services",
-                "services": services_page_items,
-                "page": page,
-                "total": total,
-                "total_pages": total_pages,
-                "search": search_term,
-                "status_filter": status,
-                "q": search_term,
-            },
-        )
-    finally:
-        db.close()
+    return templates.TemplateResponse(
+        request=request,
+        name="services.html",
+        context={
+            "active_nav": "services",
+            "services": services,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "search": search or "",
+            "status": status or "",
+            "sort": sort,
+            "order": order,
+            "url_params": url_params,
+        },
+    )
 
 
 @app.get("/incidents", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
