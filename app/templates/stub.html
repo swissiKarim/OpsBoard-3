@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_name }}{% endblock %}
+{% block page_title %}{{ page_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">{{ page_name }}</h1>
+  <p class="page-subtitle">Coming soon</p>
+</div>
+<div class="card">
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 8v4m0 4h.01"/>
+    </svg>
+    <div class="empty-state-title">{{ page_name }} page</div>
+    <div class="empty-state-text">This page will be implemented in a future story.</div>
+  </div>
+</div>
+{% endblock %}
