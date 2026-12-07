@@ -136,7 +136,7 @@ def dashboard(request: Request):
         recent_incidents = (
             db.query(models.Incident)
             .order_by(models.Incident.updated_at.desc())
-            .limit(8)
+            .limit(5)
             .all()
         )
 
@@ -161,12 +161,67 @@ def dashboard(request: Request):
 # ---------------------------------------------------------------------------
 
 @app.get("/services", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
-def services_page(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="stub.html",
-        context={"active_nav": "services", "page_name": "Services"},
-    )
+def services_page(
+    request: Request,
+    page: int = 1,
+    search: str = "",
+    status: str = "",
+):
+    """Services list page with search, status filter and pagination."""
+    db = SessionLocal()
+    try:
+        from app.services.service_service import ServiceService as _SvcSvc
+        svc_svc = _SvcSvc(db)
+
+        PAGE_SIZE = 20
+        q = db.query(models.Service)
+
+        if search:
+            like = f"%{search}%"
+            q = q.filter(
+                models.Service.name.ilike(like)
+                | models.Service.description.ilike(like)
+                | models.Service.team.ilike(like)
+            )
+
+        all_svcs = q.all()
+
+        # Derive status for each service, then filter
+        def _svc_dict(svc):
+            return {
+                "id": svc.id,
+                "name": svc.name,
+                "description": svc.description,
+                "team": svc.team,
+                "status": svc_svc.get_status(svc.id).value,
+            }
+
+        all_dicts = [_svc_dict(s) for s in all_svcs]
+
+        if status:
+            all_dicts = [s for s in all_dicts if s["status"] == status]
+
+        total = len(all_dicts)
+        total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+        page = max(1, min(page, total_pages))
+        start = (page - 1) * PAGE_SIZE
+        services_page_items = all_dicts[start : start + PAGE_SIZE]
+
+        return templates.TemplateResponse(
+            request=request,
+            name="services.html",
+            context={
+                "active_nav": "services",
+                "services": services_page_items,
+                "page": page,
+                "total": total,
+                "total_pages": total_pages,
+                "search": search,
+                "status_filter": status,
+            },
+        )
+    finally:
+        db.close()
 
 
 @app.get("/incidents", response_class=HTMLResponse, tags=["ui"], include_in_schema=False)
