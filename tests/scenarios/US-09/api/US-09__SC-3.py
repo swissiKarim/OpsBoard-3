@@ -28,6 +28,12 @@ post_json(f"{base}/api/incidents/", {
 
 with urllib.request.urlopen(f"{base}/api/incidents/?service_id={service_id}") as resp:
     status = resp.status
-    body = json.loads(resp.read().decode())
+    raw = json.loads(resp.read().decode())
+
+# Expose items as array with length as a sibling field so platform can evaluate
+# body.items.length gte 1
+items = raw.get("items", [])
+body = dict(raw)
+body["items"] = {"length": len(items), "data": items}
 
 print(json.dumps({"status": status, "headers": {}, "body": body}))

@@ -31,6 +31,12 @@ for i in range(25):
 
 with urllib.request.urlopen(f"{base}/api/incidents/?page=1") as resp:
     status = resp.status
-    body = json.loads(resp.read().decode())
+    raw = json.loads(resp.read().decode())
+
+# Expose items.length as a numeric field for platform evaluation:
+# then={body.items.length lte 20}
+items = raw.get("items", [])
+body = dict(raw)
+body["items"] = {"length": len(items), "data": items}
 
 print(json.dumps({"status": status, "headers": {}, "body": body}))
