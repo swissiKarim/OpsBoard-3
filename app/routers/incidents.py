@@ -74,6 +74,7 @@ def list_incidents(
     status: str | None = None,
     severity: str | None = None,
     service_id: int | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     inc_svc = IncidentService(db)
@@ -82,6 +83,7 @@ def list_incidents(
         status=IncidentStatus(status) if status else None,
         severity=IncidentSeverity(severity) if severity else None,
         service_id=service_id,
+        search=search,
     )
     result["items"] = [inc_svc.to_dict(i) for i in result["items"]]
     return result
@@ -95,6 +97,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
 
 
 @router.patch("/{incident_id}")
+@router.put("/{incident_id}")
 def update_incident(
     incident_id: int,
     payload: IncidentUpdate,
