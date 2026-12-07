@@ -11,7 +11,7 @@
 
 {# ── Filter / Search bar ── #}
 <div class="card" style="margin-bottom: var(--space-16);">
-  <form method="get" action="/services" class="filter-bar" role="search">
+  <form method="get" action="/services" class="filter-bar" role="search" id="services-filter-form">
     <div class="filter-bar-search">
       <label for="services-search" class="sr-only">Search services</label>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -26,8 +26,7 @@
              placeholder="Search services…"
              autocomplete="off"
              data-testid="search-input"
-             value="{{ search or '' }}"
-             oninput="this.form.submit()" />
+             value="{{ search or '' }}" />
     </div>
 
     <div class="filter-bar-controls">
@@ -35,7 +34,7 @@
       <select id="filter-status-select"
               name="status"
               data-testid="filter-status"
-              onchange="this.form.submit()">
+              onchange="document.getElementById('services-filter-form').submit()">
         <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
         <option value="operational" {% if status_filter == 'operational' %}selected{% endif %}>Operational</option>
         <option value="degraded"    {% if status_filter == 'degraded'    %}selected{% endif %}>Degraded</option>
@@ -130,4 +129,27 @@
 </nav>
 {% endif %}
 
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var searchInput = document.querySelector('[data-testid="search-input"]');
+  if (!searchInput) return;
+
+  searchInput.addEventListener('input', function () {
+    var params = new URLSearchParams(window.location.search);
+    var val = searchInput.value;
+    if (val) {
+      params.set('search', val);
+    } else {
+      params.delete('search');
+    }
+    params.delete('page');
+    var qs = params.toString();
+    var newURL = window.location.pathname + (qs ? '?' + qs : '');
+    history.replaceState(null, '', newURL);
+  });
+})();
+</script>
 {% endblock %}
