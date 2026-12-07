@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Service as _Service, ServiceStatus
+from app.models import ServiceStatus
 from app.services.service_service import ServiceService
 
 router = APIRouter(prefix="/api/services", tags=["services"])
