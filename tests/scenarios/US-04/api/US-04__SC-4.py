@@ -33,4 +33,8 @@ with urllib.request.urlopen(f"{base_url}/api/incidents/{incident_id}") as resp:
     status = resp.status
     body = json.loads(resp.read().decode())
 
+# Reshape timeline as {length, items} so platform can evaluate body.timeline.length gte 1
+timeline_list = body.get("timeline", [])
+body["timeline"] = {"length": len(timeline_list), "items": timeline_list}
+
 print(json.dumps({"status": status, "headers": {}, "body": body}))
