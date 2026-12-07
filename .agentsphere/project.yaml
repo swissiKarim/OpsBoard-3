@@ -1,6 +1,6 @@
 schemaVersion: 4
-rationale: FastAPI/SQLite OpsBoard — service layer, models, API routers; api scenarios
-  need web service
+rationale: FastAPI/SQLite OpsBoard — service layer, models, API routers; api and ui
+  scenarios need web service
 components:
 - name: app
   path: .
@@ -40,4 +40,4 @@ services:
     http: /health
     timeoutSec: 60
   preview:
-    path: /
+    path: /services
