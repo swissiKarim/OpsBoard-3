@@ -8,6 +8,7 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models import ServiceStatus
 from app.services.service_service import ServiceService
 
 router = APIRouter(prefix="/api/services", tags=["services"])
@@ -46,10 +47,13 @@ def create_service(payload: ServiceCreate, db: Session = Depends(get_db)) -> dic
 @router.get("/")
 def list_services(
     page: int = 1,
+    search: str | None = None,
+    status: str | None = None,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     svc_svc = ServiceService(db)
-    result = svc_svc.list(page=page)
+    status_enum = ServiceStatus(status) if status else None
+    result = svc_svc.list(page=page, search=search, status=status_enum)
     result["items"] = [svc_svc.to_dict(s) for s in result["items"]]
     return result
 
@@ -61,8 +65,24 @@ def get_service(service_id: int, db: Session = Depends(get_db)) -> dict[str, Any
     return svc_svc.to_dict(svc)
 
 
+@router.put("/{service_id}")
+def put_service(
+    service_id: int,
+    payload: ServiceUpdate,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    svc_svc = ServiceService(db)
+    svc = svc_svc.update(
+        service_id,
+        name=payload.name,
+        description=payload.description,
+        team=payload.team,
+    )
+    return svc_svc.to_dict(svc)
+
+
 @router.patch("/{service_id}")
-def update_service(
+def patch_service(
     service_id: int,
     payload: ServiceUpdate,
     db: Session = Depends(get_db),

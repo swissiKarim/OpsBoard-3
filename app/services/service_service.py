@@ -62,11 +62,22 @@ class ServiceService:
     def list(
         self,
         page: int = 1,
+        search: str | None = None,
+        status: "ServiceStatus | None" = None,
         **filters: Any,
     ) -> dict[str, Any]:
         """Return paginated list of services (BR-05: max 20 per page)."""
         q = self.db.query(Service)
-        # Apply filters passed as kwargs
+        # Full-text search on name and description
+        if search:
+            term = f"%{search}%"
+            q = q.filter(
+                (Service.name.ilike(term)) | (Service.description.ilike(term))
+            )
+        # Status filter — derived status is computed, but we can filter by stored status
+        if status is not None:
+            q = q.filter(Service.status == status)
+        # Apply any extra kwargs filters
         for field, value in filters.items():
             if value is not None and hasattr(Service, field):
                 q = q.filter(getattr(Service, field) == value)
