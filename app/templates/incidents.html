@@ -259,6 +259,38 @@
 {% block extra_scripts %}
 <script>
 (function () {
+  // Show toast on page load if redirected after successful create
+  (function() {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('created') === '1') {
+      var t = params.get('created_title') || 'Incident';
+      var container = document.querySelector('.toast-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.className = 'toast-container';
+        container.setAttribute('aria-live', 'polite');
+        document.body.appendChild(container);
+      }
+      var toastEl = document.createElement('div');
+      toastEl.className = 'toast toast-success';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('data-testid', 'toast');
+      toastEl.textContent = 'Incident "' + t + '" created successfully.';
+      container.appendChild(toastEl);
+      // Clean URL without reloading
+      var clean = new URL(window.location.href);
+      clean.searchParams.delete('created');
+      clean.searchParams.delete('created_title');
+      window.history.replaceState({}, '', clean.toString());
+      // Auto-dismiss after 5s
+      setTimeout(function() {
+        toastEl.style.opacity = '0';
+        toastEl.style.transition = 'opacity 0.3s ease';
+        setTimeout(function() { toastEl.remove(); }, 300);
+      }, 5000);
+    }
+  })();
+
   // Auto-submit filter form when selects change
   ['filter-status','filter-severity','filter-service','filter-sort'].forEach(function(id) {
     var el = document.getElementById(id);
@@ -365,8 +397,11 @@
         container.appendChild(toastEl);
 
         closeModal('incident-create-modal');
-        // Reload page to show new incident in list
-        window.location.reload();
+        // Redirect preserving filters, appending created=1 so toast shows after reload
+        var nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('created', '1');
+        nextUrl.searchParams.set('created_title', title);
+        window.location.href = nextUrl.toString();
       } else {
         var msg = 'Error creating incident.';
         if (r.data && r.data.detail) {
