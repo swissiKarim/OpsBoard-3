@@ -157,7 +157,7 @@
           <td style="white-space:nowrap;">
             <button class="btn btn-ghost"
                     style="padding:4px 10px;font-size:var(--text-xs);"
-                    data-testid="service-edit-button"
+                    data-testid="service-edit-{{ svc.id }}"
                     data-modal-open="modal-edit-service"
                     data-svc-id="{{ svc.id }}"
                     data-svc-name="{{ svc.name }}"
@@ -168,7 +168,7 @@
             </button>
             <button class="btn btn-ghost"
                     style="padding:4px 10px;font-size:var(--text-xs);color:var(--color-outage);"
-                    data-testid="service-delete-button"
+                    data-testid="service-delete-{{ svc.id }}"
                     data-svc-id="{{ svc.id }}"
                     data-svc-name="{{ svc.name }}"
                     aria-label="Delete {{ svc.name }}">
@@ -200,7 +200,7 @@
       {% endif %}
       <div style="margin-top:var(--space-3);display:flex;gap:var(--space-2);">
         <button class="btn btn-ghost" style="padding:4px 10px;font-size:var(--text-xs);"
-                data-testid="service-edit-button"
+                data-testid="service-edit-{{ svc.id }}"
                 data-modal-open="modal-edit-service"
                 data-svc-id="{{ svc.id }}"
                 data-svc-name="{{ svc.name }}"
@@ -208,7 +208,7 @@
                 data-svc-desc="{{ svc.description or '' }}"
                 aria-label="Edit {{ svc.name }}">Edit</button>
         <button class="btn btn-ghost" style="padding:4px 10px;font-size:var(--text-xs);color:var(--color-outage);"
-                data-testid="service-delete-button"
+                data-testid="service-delete-{{ svc.id }}"
                 data-svc-id="{{ svc.id }}"
                 data-svc-name="{{ svc.name }}"
                 aria-label="Delete {{ svc.name }}">Delete</button>
@@ -310,6 +310,7 @@
       <div class="form-group" style="margin-bottom:var(--space-6);">
         <label for="new-service-desc">Description</label>
         <textarea id="new-service-desc" name="description" rows="3"
+                  data-testid="service-description-input"
                   placeholder="Optional description…"></textarea>
       </div>
       <div style="display:flex;gap:var(--space-3);justify-content:flex-end;">
@@ -426,7 +427,7 @@
   }
 
   // ── Populate Edit Modal ─────────────────────────────────────
-  document.querySelectorAll('[data-modal-open="modal-edit-service"]').forEach(btn => {
+  document.querySelectorAll('[data-testid^="service-edit-"]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.getElementById('edit-service-id').value  = btn.dataset.svcId  || '';
       document.getElementById('edit-service-name').value = btn.dataset.svcName || '';
@@ -466,7 +467,7 @@
   }
 
   // ── Delete Service ──────────────────────────────────────────
-  document.querySelectorAll('[data-testid="service-delete-button"]').forEach(btn => {
+  document.querySelectorAll('[data-testid^="service-delete-"]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const id   = btn.dataset.svcId;
       const name = btn.dataset.svcName || 'this service';
